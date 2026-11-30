@@ -2293,9 +2293,9 @@ void CBattleEntity::delTrait(CTrait* PTrait)
     std::erase(TraitList, PTrait);
 }
 
-auto CBattleEntity::hasTrait(uint16 traitID) -> bool
+auto CBattleEntity::hasTrait(const xi::Trait trait) -> bool
 {
-    return std::ranges::contains(TraitList, traitID, &CTrait::getID);
+    return std::ranges::contains(TraitList, trait, &CTrait::getID);
 }
 
 auto CBattleEntity::ValidTarget(CBattleEntity* PInitiator, xi::TargetType targetFlags) -> bool
@@ -3372,12 +3372,12 @@ void CBattleEntity::OnRangedAttack(CRangeState& state, action_t& action)
         if (isChar)
         {
             uint16 recycleChance = getMod(xi::Mod::RECYCLE);
-            if (charutils::hasTrait(PChar, TRAIT_RECYCLE))
+            if (charutils::hasTrait(PChar, xi::Trait::Recycle))
             {
                 recycleChance += PChar->PMeritPoints->GetMeritValue(xi::Merit::Recycle, PChar);
             }
 
-            recycleChance += PChar->PJobPoints->GetJobPointValue(JP_AMMO_CONSUMPTION);
+            recycleChance += PChar->PJobPoints->GetJobPointValue(xi::JobPoint::AmmoConsumption);
 
             // Exeter: stackable ammunition is never used up // LD BONANZA WEAPONS
             if (PChar->m_Weapons[SLOT_RANGED] && PChar->m_Weapons[SLOT_RANGED]->getID() == 22152 && PAmmo != nullptr && PAmmo->getStackSize() > 1)
@@ -3832,7 +3832,7 @@ auto CBattleEntity::OnAttack(CBattleEntity* PTarget, action_t& action) -> bool
                         float attBonus = 1.0f;
                         if (auto* PChar = dynamic_cast<CCharEntity*>(PTarget); PChar && PTarget->GetMJob() == xi::Job::MNK && PTarget->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Counterstance))
                         {
-                            float csJpModifier = static_cast<float>(PChar->PJobPoints->GetJobPointValue(JP_COUNTERSTANCE_EFFECT) * 2);
+                            float csJpModifier = static_cast<float>(PChar->PJobPoints->GetJobPointValue(xi::JobPoint::CounterstanceEffect) * 2);
                             float targetDex    = static_cast<float>(PTarget->DEX());
 
                             attBonus += std::max((targetDex / 100.f) * csJpModifier, 0.f);
@@ -4020,7 +4020,7 @@ auto CBattleEntity::OnAttack(CBattleEntity* PTarget, action_t& action) -> bool
             const bool normalZanshinProc = missedOrCountered && xirand::GetRandomNumber(100) < zanshinChance;
 
             const bool isSamWithHasso   = this->getMod(xi::Mod::HASSO_ZANSHIN_BONUS) > 0 && this->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Hasso);
-            const bool hassoZanshinProc = isSamWithHasso && xirand::GetRandomNumber(100) < zanshinChance / 4;
+            const bool hassoZanshinProc = isSamWithHasso && xirand::GetRandomNumber(100) < battleutils::GetCappedZanshinRate(this);
 
             if (normalZanshinProc || hassoZanshinProc)
             {

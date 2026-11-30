@@ -561,30 +561,9 @@ auto CalculateEnspellDamage(CBattleEntity* PAttacker, CBattleEntity* PDefender, 
     {
         damage = PAttacker->getMod(xi::Mod::ENSPELL_DMG);
 
-        /* CUSTOM ENLIGHT DEPLETION BUGFIX */
         if (damage > 1)
         {
-            auto* PEffect = PAttacker->StatusEffectContainer->GetStatusEffect(element == ELEMENT_DARK ? xi::StatusEffect::Endark : xi::StatusEffect::Enlight);
-            if (PEffect)
-            {
-                int16 currentMod = 0;
-                for (auto& mod : PEffect->modList())
-                {
-                    if (mod.getModID() == xi::Mod::ENSPELL_DMG)
-                    {
-                        currentMod = mod.getModAmount();
-                        break;
-                    }
-                }
-                if (currentMod > 0)
-                {
-                    PEffect->setMod(xi::Mod::ENSPELL_DMG, currentMod - 1);
-                }
-            }
-            else
-            {
-                PAttacker->delModifier(xi::Mod::ENSPELL_DMG, 1);
-            }
+            PAttacker->delModifier(xi::Mod::ENSPELL_DMG, 1);
         }
         else
         {
@@ -1229,7 +1208,7 @@ void HandleEnspell(CBattleEntity* PAttacker, CBattleEntity* PDefender, action_re
                 isFirstSwing &&
                 PDefender->objtype == TYPE_MOB &&
                 PChar->GetMJob() == xi::Job::THF &&
-                PChar->hasTrait(TRAITTYPE::TRAIT_TREASURE_HUNTER)) // TH trait as a requirement is assumed, but likely. Could this just be a level 15 check instead?
+                PChar->hasTrait(xi::Trait::TreasureHunter)) // TH trait as a requirement is assumed, but likely. Could this just be a level 15 check instead?
             {
                 auto PMob = dynamic_cast<CMobEntity*>(PDefender);
                 if (PMob && PMob->m_THLvl < (12 + PChar->getMod(xi::Mod::TREASURE_HUNTER_CAP))) // TH proc cap is 12 + job gifts
@@ -1435,7 +1414,7 @@ void HandleEnspell(CBattleEntity* PAttacker, CBattleEntity* PDefender, action_re
             if (auto* PChar = dynamic_cast<CCharEntity*>(PAttacker))
             {
                 absorbed += (int32)floor(
-                    absorbed * 0.02f * PChar->PJobPoints->GetJobPointValue(JP_BLOOD_WEAPON_EFFECT));
+                    absorbed * 0.02f * PChar->PJobPoints->GetJobPointValue(xi::JobPoint::BloodWeaponEffect));
             }
 
             Action->addEffectParam = PAttacker->addHP(absorbed);
@@ -1695,41 +1674,6 @@ void HandleEnspell(CBattleEntity* PAttacker, CBattleEntity* PDefender, action_re
                 // Ability haste added in scripts\globals\effects\haste_samba_haste_effect.lua
                 PAttacker->StatusEffectContainer->AddStatusEffect(xi::StatusEffect::HasteSambaHaste, 0, power, 0s, 10s);
                 // Status effect removed in CAttackRound constructor (i.e. after next attack round is calculated)
-            }
-        }
-    }
-
-    // Heavenward Howl /* LD AVATAR WARD EFFECTS */
-    if (!Action->hasAdditionalEffect() && finaldamage > 0 && PDefender->m_EcoSystem != xi::Ecosystem::Undead)
-    {
-        if (CStatusEffect* PEndrain = PAttacker->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Endrain))
-        {
-            int32 drained = finaldamage * PEndrain->GetPower() / 100;
-            if (drained > 0)
-            {
-                Action->additionalEffect = ActionProcAddEffect::HPDrain;
-                Action->addEffectMessage = MsgBasic::AddEffectHPDrained;
-                PDefender->takeDamage(drained, PAttacker, xi::AttackType::Magical, xi::DamageType::Dark);
-                Action->addEffectParam = PAttacker->addHP(drained);
-                if (PChar != nullptr)
-                {
-                    PChar->updatemask |= UPDATE_HP;
-                }
-            }
-        }
-        else if (CStatusEffect* PEnaspir = PAttacker->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Enaspir))
-        {
-            int32 drained = std::min<int32>(finaldamage * PEnaspir->GetPower() / 100, PDefender->health.mp);
-            if (drained > 0)
-            {
-                Action->additionalEffect = ActionProcAddEffect::MPDrain;
-                Action->addEffectMessage = MsgBasic::AddEffectMPDrained;
-                PDefender->addMP(-drained);
-                Action->addEffectParam = PAttacker->addMP(drained);
-                if (PChar != nullptr)
-                {
-                    PChar->updatemask |= UPDATE_HP;
-                }
             }
         }
     }
@@ -2292,7 +2236,7 @@ auto TakePhysicalDamage(CBattleEntity* PAttacker, CBattleEntity* PDefender, PHYS
         }
 
         // try to interrupt spell if not a ranged attack and not blocked by Shield Mastery
-        if (auto* PChar = dynamic_cast<CCharEntity*>(PDefender); (!isRanged) && !((isBlocked) && (PChar) && (charutils::hasTrait(PChar, TRAIT_SHIELD_MASTERY))))
+        if (auto* PChar = dynamic_cast<CCharEntity*>(PDefender); (!isRanged) && !((isBlocked) && (PChar) && (charutils::hasTrait(PChar, xi::Trait::ShieldMastery))))
         {
             PDefender->TryHitInterrupt(PAttacker);
         }
@@ -2542,8 +2486,8 @@ auto GetHitRateEx(CBattleEntity* PAttacker, CBattleEntity* PDefender, uint8 atta
 
     bool hasSneakAttack      = PAttacker->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::SneakAttack);
     bool hasTrickAttack      = PAttacker->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::TrickAttack);
-    bool isBehind            = behind(PAttacker->loc.p, PDefender->loc.p, 64) || (PAttacker->objtype == TYPE_PC && PAttacker->GetLocalVar("[PG]saAnyAngle") > 0) /* LD PARAGON PERKS */;
-    bool hasAssassin         = PAttacker->hasTrait(TRAIT_ASSASSIN);
+    bool isBehind            = behind(PAttacker->loc.p, PDefender->loc.p, 64);
+    bool hasAssassin         = PAttacker->hasTrait(xi::Trait::Assassin);
     bool hasValidSneakAttack = hasSneakAttack && isBehind;
     bool hasValidTrickAttack = hasTrickAttack && hasAssassin;
 
@@ -2598,7 +2542,7 @@ auto GetCritHitRate(CBattleEntity* PAttacker, CBattleEntity* PDefender, bool ign
             critHitRate = 100;
         }
     }
-    else if (auto* PChar = dynamic_cast<CCharEntity*>(PAttacker); PChar && PAttacker->GetMJob() == xi::Job::THF && charutils::hasTrait(PChar, TRAIT_ASSASSIN) &&
+    else if (auto* PChar = dynamic_cast<CCharEntity*>(PAttacker); PChar && PAttacker->GetMJob() == xi::Job::THF && charutils::hasTrait(PChar, xi::Trait::Assassin) &&
                                                                   (!ignoreSneakTrickAttack) && PAttacker->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::TrickAttack))
     {
         CBattleEntity* taChar = battleutils::getAvailableTrickAttackChar(PAttacker, PDefender);
@@ -2653,12 +2597,6 @@ auto GetCritHitRate(CBattleEntity* PAttacker, CBattleEntity* PDefender, bool ign
             if (weapon && weapon->getModifier(xi::Mod::CRITHITRATE_ONLY_WEP) > 0)
             {
                 critHitRate += weapon->getModifier(xi::Mod::CRITHITRATE_ONLY_WEP);
-            }
-
-            // Tauret: +50% at 0 TP down to +0% at 3000 TP, main hand only /* LD TAURET CRIT */
-            if (weaponSlot == SLOT_MAIN && weapon && weapon->getID() == 21565)
-            {
-                critHitRate += 50 * (3000 - std::clamp<int32>(player->health.tp, 0, 3000)) / 3000;
             }
         }
 
@@ -3071,76 +3009,13 @@ auto GetEcosystemStrongAgainst(const xi::Ecosystem ecosystem) -> xi::Ecosystem
     return strongAgainst[std::to_underlying(ecosystem)];
 }
 
-/************************************************************************
- *                                                                       *
- *  Returns the number of hits for multihit weapons if applicable        *
- *  (Keeping this for backwards compatibility with the old system)       *
- *                                                                       *
- ************************************************************************/
-
-auto CheckMultiHits(CBattleEntity* PEntity, CItemWeapon* PWeapon) -> uint8
+// hasso zanshin and seigan counters use (25 + ZANSHIN_CAP)% of the zanshin rate
+auto GetCappedZanshinRate(CBattleEntity* PEntity) -> uint16
 {
-    if (!PWeapon)
-    {
-        return 0;
-    }
+    const int32 zanshin = std::clamp(PEntity->getMod(xi::Mod::ZANSHIN) + GetMeritValue(PEntity, xi::Merit::ZanshinAttackRate), 0, 100);
+    const int32 cap     = std::max(0, 25 + PEntity->getMod(xi::Mod::ZANSHIN_CAP));
 
-    // checking players weapon hit count
-    uint8 num = PWeapon->getHitCount();
-
-    int16 tripleAttack = PEntity->getMod(xi::Mod::TRIPLE_ATTACK);
-    int16 doubleAttack = PEntity->getMod(xi::Mod::DOUBLE_ATTACK);
-    int16 quadAttack   = PEntity->getMod(xi::Mod::QUAD_ATTACK);
-
-    // check for merit upgrades
-    if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity))
-    {
-        // merit chance only applies if player has the job trait
-        if (charutils::hasTrait(PChar, TRAIT_TRIPLE_ATTACK))
-        {
-            tripleAttack += PChar->PMeritPoints->GetMeritValue(xi::Merit::TripleAttackRate, PChar);
-        }
-        if (charutils::hasTrait(PChar, TRAIT_DOUBLE_ATTACK))
-        {
-            doubleAttack += PChar->PMeritPoints->GetMeritValue(xi::Merit::DoubleAttackRate, PChar);
-        }
-    }
-
-    quadAttack   = std::clamp<int16>(quadAttack, 0, 100);
-    doubleAttack = std::clamp<int16>(doubleAttack, 0, 100);
-    tripleAttack = std::clamp<int16>(tripleAttack, 0, 100);
-
-    if (xirand::GetRandomNumber(100) < quadAttack)
-    {
-        num += 3;
-    }
-    else if (xirand::GetRandomNumber(100) < tripleAttack)
-    {
-        num += 2;
-    }
-    else if (xirand::GetRandomNumber(100) < doubleAttack)
-    {
-        num += 1;
-    }
-
-    // Hasso Zanshin bonus: requires HASSO_ZANSHIN_BONUS mod (applied by Hasso effect when SAM is main job)
-    if (PEntity->getMod(xi::Mod::HASSO_ZANSHIN_BONUS) > 0)
-    {
-        if (PEntity->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Hasso))
-        {
-            uint16 zanshin = PEntity->getMod(xi::Mod::ZANSHIN);
-            if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity))
-            {
-                zanshin += PChar->PMeritPoints->GetMeritValue(xi::Merit::ZanshinAttackRate, PChar);
-            }
-
-            if (xirand::GetRandomNumber(100) < (zanshin / 4))
-            {
-                num++;
-            }
-        }
-    }
-    return std::min<uint8>(num, 8);
+    return static_cast<uint16>(zanshin * cap / 100);
 }
 
 /************************************************************************
@@ -3308,10 +3183,6 @@ auto IsIntimidated(CBattleEntity* PAttacker, CBattleEntity* PDefender) -> bool
     if (CStatusEffect* PDoubtEffect = PAttacker->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Doubt))
     {
         KillerEffect += PDoubtEffect->GetPower();
-        if (PDefender->objtype == TYPE_PC)
-        {
-            KillerEffect += 10 * PDefender->GetLocalVar("[PG]bully"); /* LD PARAGON PERKS */
-        }
     }
 
     // Add intimidation rate from Intimidate status effect
@@ -3718,7 +3589,7 @@ auto HasNinjaTool(CBattleEntity* PEntity, CSpell* PSpell, bool ConsumeTool) -> b
         SlotID = findUnlockedTool(toolID);
         if (SlotID == ERROR_SLOTID)
         {
-            if (PChar->GetMJob() == xi::Job::NIN || PChar->GetSJob() == xi::Job::NIN) /* CUSTOM NIN TOOL UTILITY */
+            if (PChar->GetMJob() == xi::Job::NIN)
             {
                 switch (toolID)
                 {
@@ -3793,7 +3664,7 @@ auto HasNinjaTool(CBattleEntity* PEntity, CSpell* PSpell, bool ConsumeTool) -> b
         {
             uint16 meritBonus = 0;
 
-            if (charutils::hasTrait(PChar, TRAIT_NINJA_TOOL_EXPERT))
+            if (charutils::hasTrait(PChar, xi::Trait::NinjaToolExpertise))
             {
                 meritBonus = PChar->PMeritPoints->GetMeritValue(xi::Merit::NinjaToolExpertise, PChar);
             }
@@ -4060,12 +3931,7 @@ auto doSoulEaterEffect(CCharEntity* m_PChar, uint32 damage) -> uint16
 
         if (bonusDamage >= 1)
         {
-            /* LD BONANZA WEAPONS */ // Final Sickle: no HP cost on regular attacks
-            const bool ldFreeSouleater = m_PChar->m_Weapons[SLOT_MAIN] && m_PChar->m_Weapons[SLOT_MAIN]->getID() == 21814;
-            if (!ldFreeSouleater)
-            {
-                m_PChar->addHP(-HandleStoneskin(m_PChar, (int32)(bonusDamage * stalwartSoulBonus)));
-            }
+            m_PChar->addHP(-HandleStoneskin(m_PChar, (int32)(bonusDamage * stalwartSoulBonus)));
 
             if (m_PChar->GetMJob() == xi::Job::DRK)
             {
@@ -4675,7 +4541,7 @@ void HandleIssekiganEnmityBonus(CBattleEntity* PDefender, CBattleEntity* PAttack
         // JP is known to give 10 VE per point
         // Only give jpBonus if the defender is a player, as mobs don't have job points.
         const auto* PChar   = dynamic_cast<CCharEntity*>(PDefender);
-        uint16      jpBonus = PChar ? PChar->PJobPoints->GetJobPointValue(JP_ISSEKIGAN_EFFECT) * 10 : 0;
+        uint16      jpBonus = PChar ? PChar->PJobPoints->GetJobPointValue(xi::JobPoint::IssekiganEffect) * 10 : 0;
         static_cast<CMobEntity*>(PAttacker)->PEnmityContainer->UpdateEnmity(PDefender, 300, 0 + jpBonus, false, false);
     }
 }
@@ -4714,7 +4580,7 @@ void HandleTacticalParry(CBattleEntity* PEntity)
 {
     if (CCharEntity* PChar = dynamic_cast<CCharEntity*>(PEntity))
     {
-        if (charutils::hasTrait(PChar, TRAIT_TACTICAL_PARRY))
+        if (charutils::hasTrait(PChar, xi::Trait::TacticalParry))
         {
             int16 tpBonus = PChar->getMod(xi::Mod::TACTICAL_PARRY);
             PChar->addTP(tpBonus);
@@ -4726,7 +4592,7 @@ void HandleTacticalGuard(CBattleEntity* PEntity)
 {
     if (CCharEntity* PChar = dynamic_cast<CCharEntity*>(PEntity))
     {
-        if (charutils::hasTrait(PChar, TRAIT_TACTICAL_GUARD))
+        if (charutils::hasTrait(PChar, xi::Trait::TacticalGuard))
         {
             int16 tpBonus = PChar->getMod(xi::Mod::TACTICAL_GUARD);
             PChar->addTP(tpBonus);
@@ -4738,7 +4604,7 @@ auto HandleTranquilHeart(CBattleEntity* PEntity) -> float
 {
     float reductionPercent = 0.0f;
 
-    if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity); PChar && charutils::hasTrait(PChar, TRAIT_TRANQUIL_HEART))
+    if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity); PChar && charutils::hasTrait(PChar, xi::Trait::TranquilHeart))
     {
         int16 healingSkill = PEntity->GetSkill(xi::SkillType::HealingMagic);
         reductionPercent   = ((healingSkill / 10.0f) * 0.5f);
@@ -4833,7 +4699,7 @@ auto HandleStoneskin(CBattleEntity* PDefender, int32 damage, xi::AttackType atta
 auto HandleSevereDamage(CBattleEntity* PDefender, int32 damage, bool isPhysical) -> int32
 {
     damage = HandleSevereDamageEffect(PDefender, xi::StatusEffect::Migawari, damage, true);
-    damage = HandleSevereDamageEffect(PDefender, xi::StatusEffect::EarthenArmor, damage, false); /* LD AVATAR WARD EFFECTS */
+    // TODO: Earthen Armor effect
     // TODO: Sentinel's Scherzo effect
 
     if (isPhysical && PDefender->objtype == TYPE_PET && PDefender->getMod(xi::Mod::AUTO_SCHURZEN) != 0 && damage >= PDefender->health.hp &&
@@ -4899,7 +4765,8 @@ auto HandleSevereDamageEffect(CBattleEntity* PDefender, xi::StatusEffect effect,
         if (damage > damageThreshold)
         {
             uint16 severeReduction = PDefender->StatusEffectContainer->GetStatusEffect(effect)->GetSubPower();
-            damage = static_cast<int32>(damage * (std::clamp(100 - static_cast<int32>(severeReduction), 0, 100) / 100.0f)); /* LD AVATAR WARD EFFECTS */
+            severeReduction        = std::clamp((100 - severeReduction), 0, 100) / 100;
+            damage                 = damage * severeReduction;
 
             if (removeEffect)
             {
@@ -5019,25 +4886,6 @@ auto GetWeather(CBattleEntity* PEntity, bool ignoreScholar, xi::Weather zoneWeat
         if (PEntity->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Voidstorm))
         {
             scholarSpell = xi::Weather::Gloom;
-        }
-        /* CUSTOM STORM II WEATHER */
-        // Storm II = the double-strength version of the matching Storm I weather.
-        const std::pair<xi::StatusEffect, xi::Weather> stormII[] = {
-            { xi::StatusEffect::FirestormIi, xi::Weather::HotSpell },
-            { xi::StatusEffect::RainstormIi, xi::Weather::Rain },
-            { xi::StatusEffect::SandstormIi, xi::Weather::DustStorm },
-            { xi::StatusEffect::WindstormIi, xi::Weather::Wind },
-            { xi::StatusEffect::HailstormIi, xi::Weather::Snow },
-            { xi::StatusEffect::ThunderstormIi, xi::Weather::Thunder },
-            { xi::StatusEffect::AurorastormIi, xi::Weather::Auroras },
-            { xi::StatusEffect::VoidstormIi, xi::Weather::Gloom },
-        };
-        for (const auto& [effect, weather] : stormII)
-        {
-            if (PEntity->StatusEffectContainer->HasStatusEffect(effect))
-            {
-                scholarSpell = static_cast<xi::Weather>(static_cast<uint16_t>(weather) + 1);
-            }
         }
     }
 
@@ -5246,19 +5094,7 @@ void DoWildCardToEntity(CCharEntity* PCaster, CCharEntity* PTarget, const uint8 
             break;
     }
 
-    // Ensure target is a player before pushing recast packet /* CUSTOM WILD CARD PLAYER CHECK */
-
-
-    if (PTarget != nullptr && PTarget->objtype == TYPE_PC)
-
-
-    {
-
-
-        PTarget->pushPacket<GP_SERV_COMMAND_ABIL_RECAST>(PTarget);
-
-
-    }
+    PTarget->pushPacket<GP_SERV_COMMAND_ABIL_RECAST>(PTarget);
 }
 
 /************************************************************************
@@ -5402,7 +5238,7 @@ auto GetRangedDelayReduction(CBattleEntity* battleEntity, int16 delay) -> int16
 
     if (auto* PChar = dynamic_cast<CCharEntity*>(battleEntity))
     {
-        if (charutils::hasTrait(PChar, TRAIT_SNAPSHOT))
+        if (charutils::hasTrait(PChar, xi::Trait::Snapshot))
         {
             SnapShotReductionPercent += PChar->PMeritPoints->GetMeritValue(xi::Merit::Snapshot, PChar);
         }
@@ -5487,14 +5323,14 @@ void AddTraits(CBattleEntity* PEntity, TraitList_t* traitList, uint8 level)
                     // Check if we still have the merit required for this trait
                     if (PChar)
                     {
-                        if (PExistingTrait->getMeritID() > 0)
+                        if (PExistingTrait->getMerit() != xi::Merit::None)
                         {
-                            if (PChar->PMeritPoints->GetMerit(static_cast<xi::Merit>(PExistingTrait->getMeritID()))->count == 0)
+                            if (PChar->PMeritPoints->GetMerit(PExistingTrait->getMerit())->count == 0)
                             {
                                 PEntity->delTrait(PExistingTrait);
                                 break;
                             }
-                            else if (PExistingTrait->getMeritID() == PTrait->getMeritID())
+                            else if (PExistingTrait->getMerit() == PTrait->getMerit())
                             {
                                 add = false;
                                 break;
@@ -5518,7 +5354,7 @@ void AddTraits(CBattleEntity* PEntity, TraitList_t* traitList, uint8 level)
             // Don't add traits that aren't merited yet
             if (PChar)
             {
-                if (PTrait->getMeritID() > 0 && PChar->PMeritPoints->GetMerit(static_cast<xi::Merit>(PTrait->getMeritID()))->count == 0)
+                if (PTrait->getMerit() != xi::Merit::None && PChar->PMeritPoints->GetMerit(PTrait->getMerit())->count == 0)
                 {
                     add = false;
                 }
@@ -5618,7 +5454,7 @@ auto CalculateSpellCastTime(CBattleEntity* PEntity, CMagicState* PMagicState) ->
             // SCH JP: Stratagem II - 1% reduction in cast time per point
             if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity))
             {
-                bonus += PChar->PJobPoints->GetJobPointValue(JP_STRATEGEM_EFFECT_II);
+                bonus += PChar->PJobPoints->GetJobPointValue(xi::JobPoint::StratagemEffectIi);
             }
 
             cast -= std::chrono::floor<std::chrono::milliseconds>(base * ((50 + bonus) / 100.0f));
@@ -5659,7 +5495,7 @@ auto CalculateSpellCastTime(CBattleEntity* PEntity, CMagicState* PMagicState) ->
             // SCH JP: Stratagem II - 1% reduction in cast time per point
             if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity))
             {
-                bonus += PChar->PJobPoints->GetJobPointValue(JP_STRATEGEM_EFFECT_II);
+                bonus += PChar->PJobPoints->GetJobPointValue(xi::JobPoint::StratagemEffectIi);
             }
 
             cast -= std::chrono::floor<std::chrono::milliseconds>(base * ((50 + bonus) / 100.0f));
@@ -5698,17 +5534,15 @@ auto CalculateSpellCastTime(CBattleEntity* PEntity, CMagicState* PMagicState) ->
     }
     else if (PSpell->getSpellGroup() == SPELLGROUP_SONG)
     {
-        if (PEntity->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Pianissimo))
+        // Effect power: cast time reduction (%)
+        if (auto* PPianissimo = PEntity->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Pianissimo); PPianissimo && PSpell->getAOE() == SPELLAOE_PIANISSIMO)
         {
-            if (PSpell->getAOE() == SPELLAOE_PIANISSIMO)
-            {
-                cast = base / 2;
-            }
+            cast = std::chrono::floor<std::chrono::milliseconds>(base * (1.0f - PPianissimo->GetPower() / 100.0f));
         }
-        if (PEntity->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Nightingale))
+        // Effect power: instant cast chance (%)
+        if (auto* PNightingale = PEntity->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Nightingale))
         {
-            if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity); PChar &&
-                                                                   xirand::GetRandomNumber(100) < PChar->PMeritPoints->GetMeritValue(xi::Merit::Nightingale, PChar) - 25)
+            if (xirand::GetRandomNumber(100) < PNightingale->GetPower())
             {
                 return 0s;
             }
@@ -5725,7 +5559,7 @@ auto CalculateSpellCastTime(CBattleEntity* PEntity, CMagicState* PMagicState) ->
     {
         if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity))
         {
-            uint8 jpValue = PChar->PJobPoints->GetJobPointValue(JP_NINJITSU_CAST_TIME_BONUS);
+            uint8 jpValue = PChar->PJobPoints->GetJobPointValue(xi::JobPoint::NinjutsuCastTimeBonus);
             cast          = std::chrono::floor<std::chrono::milliseconds>(cast * (1.0f - (0.03f * jpValue)));
         }
     }
@@ -5745,7 +5579,7 @@ auto CalculateSpellCastTime(CBattleEntity* PEntity, CMagicState* PMagicState) ->
     }
     else if (auto* PChar = dynamic_cast<CCharEntity*>(PEntity); PSpell->getSkillType() == xi::SkillType::Geomancy && PChar)
     {
-        fastCast += PChar->PJobPoints->GetJobPointValue(JP_WIDENED_COMPASS_EFFECT);
+        fastCast += PChar->PJobPoints->GetJobPointValue(xi::JobPoint::WidenedCompassEffect);
     }
 
     fastCast                  = std::clamp<int16>(fastCast, -100, 80);
@@ -6367,7 +6201,6 @@ auto GetCoverAbilityUser(CBattleEntity* PCoverAbilityTarget, CBattleEntity* PMob
                 distTAmob < distance(PCoverAbilityTarget->loc.p, PMob->loc.p) && // make sure cover user is closer to the mob than cover target
                 areInLine(angleTAmob, PMob, PCoverAbilityTarget))
             {
-                luautils::callGlobal<void>("xi.ld.bonanzaWeapons.onCover", PCoverAbilityUser); // LD BONANZA WEAPONS
                 return PCoverAbilityUser;
             }
         }
