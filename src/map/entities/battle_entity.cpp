@@ -1866,7 +1866,7 @@ void CBattleEntity::SetSLevel(uint8 slvl)
 
             if (PChar->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::ParagonTrial)) /* LD PARAGON RETAIL SUBJOB */
             {
-                ratio     = 1; // retail: half the main level
+                ratio     = 101; // retail: exactly half the main level (min 1), no 75-era 37 cap at main 75-98
                 tierBonus = 0;
             }
         }
@@ -1908,6 +1908,12 @@ void CBattleEntity::SetSLevel(uint8 slvl)
             {
                 uint8 calculatedCap = (m_mlvl == 1) ? 1 : m_mlvl;
                 m_slvl = std::min(slvl, calculatedCap);
+                break;
+            }
+
+            case 101: // LD PARAGON RETAIL SUBJOB: Paragon trial, retail half level
+            {
+                m_slvl = std::min<uint8>(slvl, std::max<uint8>(1, static_cast<uint8>(m_mlvl / 2)));
                 break;
             }
 
