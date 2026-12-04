@@ -211,7 +211,6 @@ set{
     xi.zone.ABYSSEA_ALTEPA,
     xi.zone.SHIP_BOUND_FOR_SELBINA,
     xi.zone.SHIP_BOUND_FOR_MHAURA,
-    xi.zone.PROVENANCE,
     xi.zone.SAN_DORIA_JEUNO_AIRSHIP,
     xi.zone.BASTOK_JEUNO_AIRSHIP,
     xi.zone.WINDURST_JEUNO_AIRSHIP,
