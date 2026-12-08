@@ -4159,7 +4159,7 @@ end
 function CBaseEntity:useJobAbility(skillID, pet)
 end
 
----@param skillID integer
+---@param skillID xi.mobSkill
 ---@param PLuaBaseEntity CBaseEntity?
 ---@param castTimeOverride number?
 ---@param ignoreDistance boolean?
@@ -4178,7 +4178,7 @@ function CBaseEntity:usePetAbility(skillId, PLuaBaseEntity)
 end
 
 ---@nodiscard
----@param skillID integer
+---@param skillID xi.mobSkill
 ---@return number
 function CBaseEntity:getAbilityDistance(skillID)
 end
