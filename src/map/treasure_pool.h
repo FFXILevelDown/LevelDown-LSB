@@ -44,14 +44,17 @@ class CCharEntity;
 class CBaseEntity;
 class CMobEntity;
 
+/* CUSTOM TREASUREPOOL LOTINFO CHARID */
 struct LotInfo
 {
     uint16       lot;
     CCharEntity* member;
+    uint32       charId; // stable identity for comparisons; member can outlive its owner's cleanup, so never dereference it to check identity
 
     LotInfo()
     : lot(0)
     , member(nullptr)
+    , charId(0)
     {
     }
 };

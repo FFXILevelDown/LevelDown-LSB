@@ -589,12 +589,12 @@ namespace
 constexpr float CampPullCastRange  = 18.0f;
 constexpr float CampPullShootRange = 20.0f;
 
-auto knows(const std::vector<SpellID>& list, SpellID id) -> bool
+auto knows(const std::vector<xi::Spell>& list, xi::Spell id) -> bool /* LD FIX SPELLID RENAME */
 {
     return std::find(list.begin(), list.end(), id) != list.end();
 }
 
-auto campPullSpell(CTrustEntity* PTrust) -> Maybe<SpellID>
+auto campPullSpell(CTrustEntity* PTrust) -> Maybe<xi::Spell>
 {
     if (PTrust->SpellContainer == nullptr || !PTrust->SpellContainer->HasSpells())
     {
@@ -604,7 +604,7 @@ auto campPullSpell(CTrustEntity* PTrust) -> Maybe<SpellID>
     // Dia, Dia II, Bio, Poison, Stone, Water, Aero, Fire, Blizzard, Thunder, Banish
     for (const uint16 n : { 23, 24, 230, 220, 159, 169, 154, 144, 149, 164, 28 })
     {
-        const auto id = static_cast<SpellID>(n);
+        const auto id = static_cast<xi::Spell>(n);
         auto*      sc = PTrust->SpellContainer;
         if ((knows(sc->m_debuffList, id) || knows(sc->m_damageList, id)) && sc->GetAvailable(id))
         {

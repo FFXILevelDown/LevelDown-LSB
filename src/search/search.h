@@ -56,6 +56,7 @@ struct SearchRequest
     uint8         commentType{};
     bool          friendsOnly     = false;
     bool          requestListOnly = false;
+    uint32        requesterAccId  = 0; /* LD: requester account id for per-player search prefs */
 
     // category and descending flag, highest priority first
     std::vector<std::pair<SearchType, bool>> sortOrder;

@@ -598,9 +598,30 @@ auto CalculateEnspellDamage(CBattleEntity* PAttacker, CBattleEntity* PDefender, 
     {
         damage = PAttacker->getMod(xi::Mod::ENSPELL_DMG);
 
+        /* CUSTOM ENLIGHT DEPLETION BUGFIX */
         if (damage > 1)
         {
-            PAttacker->delModifier(xi::Mod::ENSPELL_DMG, 1);
+            auto* PEffect = PAttacker->StatusEffectContainer->GetStatusEffect(element == xi::Element::Dark ? xi::StatusEffect::Endark : xi::StatusEffect::Enlight);
+            if (PEffect)
+            {
+                int16 currentMod = 0;
+                for (auto& mod : PEffect->modList())
+                {
+                    if (mod.getModID() == xi::Mod::ENSPELL_DMG)
+                    {
+                        currentMod = mod.getModAmount();
+                        break;
+                    }
+                }
+                if (currentMod > 0)
+                {
+                    PEffect->setMod(xi::Mod::ENSPELL_DMG, currentMod - 1);
+                }
+            }
+            else
+            {
+                PAttacker->delModifier(xi::Mod::ENSPELL_DMG, 1);
+            }
         }
         else
         {
@@ -1714,6 +1735,41 @@ void HandleEnspell(CBattleEntity* PAttacker, CBattleEntity* PDefender, action_re
             }
         }
     }
+
+    // Heavenward Howl /* LD AVATAR WARD EFFECTS */
+    if (!Action->hasAdditionalEffect() && finaldamage > 0 && PDefender->m_EcoSystem != xi::Ecosystem::Undead)
+    {
+        if (CStatusEffect* PEndrain = PAttacker->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Endrain))
+        {
+            int32 drained = finaldamage * PEndrain->GetPower() / 100;
+            if (drained > 0)
+            {
+                Action->additionalEffect = ActionProcAddEffect::HPDrain;
+                Action->addEffectMessage = xi::MsgBasic::AddEffectHpDrain; /* LD FIX BATTLEUTILS MSGBASIC */
+                PDefender->takeDamage(drained, PAttacker, xi::AttackType::Magical, xi::DamageType::Dark);
+                Action->addEffectParam = PAttacker->addHP(drained);
+                if (PChar != nullptr)
+                {
+                    PChar->updatemask |= UPDATE_HP;
+                }
+            }
+        }
+        else if (CStatusEffect* PEnaspir = PAttacker->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Enaspir))
+        {
+            int32 drained = std::min<int32>(finaldamage * PEnaspir->GetPower() / 100, PDefender->health.mp);
+            if (drained > 0)
+            {
+                Action->additionalEffect = ActionProcAddEffect::MPDrain;
+                Action->addEffectMessage = xi::MsgBasic::AddEffectMpDrain; /* LD FIX BATTLEUTILS MSGBASIC */
+                PDefender->addMP(-drained);
+                Action->addEffectParam = PAttacker->addMP(drained);
+                if (PChar != nullptr)
+                {
+                    PChar->updatemask |= UPDATE_HP;
+                }
+            }
+        }
+    }
 }
 
 auto GetRangedHitRate(CBattleEntity* PAttacker, CBattleEntity* PDefender, bool isBarrage, int16 accBonus) -> uint8
@@ -2523,7 +2579,7 @@ auto GetHitRateEx(CBattleEntity* PAttacker, CBattleEntity* PDefender, uint8 atta
 
     bool hasSneakAttack      = PAttacker->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::SneakAttack);
     bool hasTrickAttack      = PAttacker->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::TrickAttack);
-    bool isBehind            = behind(PAttacker->loc.p, PDefender->loc.p, 64);
+    bool isBehind            = behind(PAttacker->loc.p, PDefender->loc.p, 64) || (PAttacker->objtype == TYPE_PC && PAttacker->GetLocalVar("[PG]saAnyAngle") > 0) /* LD PARAGON PERKS */;
     bool hasAssassin         = PAttacker->hasTrait(xi::Trait::Assassin);
     bool hasValidSneakAttack = hasSneakAttack && isBehind;
     bool hasValidTrickAttack = hasTrickAttack && hasAssassin;
@@ -2634,6 +2690,12 @@ auto GetCritHitRate(CBattleEntity* PAttacker, CBattleEntity* PDefender, bool ign
             if (weapon && weapon->getModifier(xi::Mod::CRITHITRATE_ONLY_WEP) > 0)
             {
                 critHitRate += weapon->getModifier(xi::Mod::CRITHITRATE_ONLY_WEP);
+            }
+
+            // Tauret: +50% at 0 TP down to +0% at 3000 TP, main hand only /* LD TAURET CRIT */
+            if (weaponSlot == SLOT_MAIN && weapon && weapon->getID() == 21565)
+            {
+                critHitRate += 50 * (3000 - std::clamp<int32>(player->health.tp, 0, 3000)) / 3000;
             }
         }
 
@@ -3220,6 +3282,10 @@ auto IsIntimidated(CBattleEntity* PAttacker, CBattleEntity* PDefender) -> bool
     if (CStatusEffect* PDoubtEffect = PAttacker->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Doubt))
     {
         KillerEffect += PDoubtEffect->GetPower();
+        if (PDefender->objtype == TYPE_PC)
+        {
+            KillerEffect += 10 * PDefender->GetLocalVar("[PG]bully"); /* LD PARAGON PERKS */
+        }
     }
 
     // Add intimidation rate from Intimidate status effect
@@ -3626,7 +3692,7 @@ auto HasNinjaTool(CBattleEntity* PEntity, CSpell* PSpell, bool ConsumeTool) -> b
         SlotID = findUnlockedTool(toolID);
         if (SlotID == ERROR_SLOTID)
         {
-            if (PChar->GetMJob() == xi::Job::NIN)
+            if (PChar->GetMJob() == xi::Job::NIN || PChar->GetSJob() == xi::Job::NIN) /* CUSTOM NIN TOOL UTILITY */
             {
                 switch (toolID)
                 {
@@ -3968,7 +4034,12 @@ auto doSoulEaterEffect(CCharEntity* m_PChar, uint32 damage) -> uint16
 
         if (bonusDamage >= 1)
         {
-            m_PChar->addHP(-HandleStoneskin(m_PChar, (int32)(bonusDamage * stalwartSoulBonus)));
+            /* LD BONANZA WEAPONS */ // Final Sickle: no HP cost on regular attacks
+            const bool ldFreeSouleater = m_PChar->m_Weapons[SLOT_MAIN] && m_PChar->m_Weapons[SLOT_MAIN]->getID() == 21814;
+            if (!ldFreeSouleater)
+            {
+                m_PChar->addHP(-HandleStoneskin(m_PChar, (int32)(bonusDamage * stalwartSoulBonus)));
+            }
 
             if (m_PChar->GetMJob() == xi::Job::DRK)
             {
@@ -4736,7 +4807,7 @@ auto HandleStoneskin(CBattleEntity* PDefender, int32 damage, xi::AttackType atta
 auto HandleSevereDamage(CBattleEntity* PDefender, int32 damage, bool isPhysical) -> int32
 {
     damage = HandleSevereDamageEffect(PDefender, xi::StatusEffect::Migawari, damage, true);
-    // TODO: Earthen Armor effect
+    damage = HandleSevereDamageEffect(PDefender, xi::StatusEffect::EarthenArmor, damage, false); /* LD AVATAR WARD EFFECTS */
     // TODO: Sentinel's Scherzo effect
 
     if (isPhysical && PDefender->objtype == TYPE_PET && PDefender->getMod(xi::Mod::AUTO_SCHURZEN) != 0 && damage >= PDefender->health.hp &&
@@ -4802,8 +4873,7 @@ auto HandleSevereDamageEffect(CBattleEntity* PDefender, xi::StatusEffect effect,
         if (damage > damageThreshold)
         {
             uint16 severeReduction = PDefender->StatusEffectContainer->GetStatusEffect(effect)->GetSubPower();
-            severeReduction        = std::clamp((100 - severeReduction), 0, 100) / 100;
-            damage                 = damage * severeReduction;
+            damage = static_cast<int32>(damage * (std::clamp(100 - static_cast<int32>(severeReduction), 0, 100) / 100.0f)); /* LD AVATAR WARD EFFECTS */
 
             if (removeEffect)
             {
@@ -4923,6 +4993,25 @@ auto GetWeather(CBattleEntity* PEntity, bool ignoreScholar, xi::Weather zoneWeat
         if (PEntity->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Voidstorm))
         {
             scholarSpell = xi::Weather::Gloom;
+        }
+        /* CUSTOM STORM II WEATHER */
+        // Storm II = the double-strength version of the matching Storm I weather.
+        const std::pair<xi::StatusEffect, xi::Weather> stormII[] = {
+            { xi::StatusEffect::FirestormIi, xi::Weather::HotSpell },
+            { xi::StatusEffect::RainstormIi, xi::Weather::Rain },
+            { xi::StatusEffect::SandstormIi, xi::Weather::DustStorm },
+            { xi::StatusEffect::WindstormIi, xi::Weather::Wind },
+            { xi::StatusEffect::HailstormIi, xi::Weather::Snow },
+            { xi::StatusEffect::ThunderstormIi, xi::Weather::Thunder },
+            { xi::StatusEffect::AurorastormIi, xi::Weather::Auroras },
+            { xi::StatusEffect::VoidstormIi, xi::Weather::Gloom },
+        };
+        for (const auto& [effect, weather] : stormII)
+        {
+            if (PEntity->StatusEffectContainer->HasStatusEffect(effect))
+            {
+                scholarSpell = static_cast<xi::Weather>(static_cast<uint16_t>(weather) + 1);
+            }
         }
     }
 
@@ -5131,7 +5220,19 @@ void DoWildCardToEntity(CCharEntity* PCaster, CCharEntity* PTarget, const uint8 
             break;
     }
 
-    PTarget->pushPacket<GP_SERV_COMMAND_ABIL_RECAST>(PTarget);
+    // Ensure target is a player before pushing recast packet /* CUSTOM WILD CARD PLAYER CHECK */
+
+
+    if (PTarget != nullptr && PTarget->objtype == TYPE_PC)
+
+
+    {
+
+
+        PTarget->pushPacket<GP_SERV_COMMAND_ABIL_RECAST>(PTarget);
+
+
+    }
 }
 
 /************************************************************************
@@ -6238,6 +6339,7 @@ auto GetCoverAbilityUser(CBattleEntity* PCoverAbilityTarget, CBattleEntity* PMob
                 distTAmob < distance(PCoverAbilityTarget->loc.p, PMob->loc.p) && // make sure cover user is closer to the mob than cover target
                 areInLine(angleTAmob, PMob, PCoverAbilityTarget))
             {
+                luautils::callGlobal<void>("xi.ld.bonanzaWeapons.onCover", PCoverAbilityUser); // LD BONANZA WEAPONS
                 return PCoverAbilityUser;
             }
         }

@@ -560,25 +560,25 @@ auto LoadTrust(CCharEntity* PMaster, uint32 TrustID, const trustutils::SquadSpec
 
         for (uint16 id = 1; id < MAX_SPELL_ID; ++id)
         {
-            CSpell* PSpell = spell::GetSpell(static_cast<SpellID>(id));
+            CSpell* PSpell = spell::GetSpell(static_cast<xi::Spell>(id)); /* LD FIX SPELLID RENAME */
             if (PSpell == nullptr)
             {
                 continue;
             }
 
             const auto group = PSpell->getSpellGroup();
-            if (group == SPELLGROUP_TRUST || group == SPELLGROUP_SUMMONING)
+            if (group == xi::SpellGroup::Trust || group == xi::SpellGroup::Summoning)
             {
                 continue;
             }
 
-            if (group == SPELLGROUP_GEOMANCY && mainJob != xi::Job::GEO && subJob != xi::Job::GEO)
+            if (group == xi::SpellGroup::Geomancy && mainJob != xi::Job::GEO && subJob != xi::Job::GEO)
             {
                 continue;
             }
 
             // FFXI Offline: blue magic only for a squad Blue Mage (main or sub job)
-            if (group == SPELLGROUP_BLUE && mainJob != xi::Job::BLU && subJob != xi::Job::BLU)
+            if (group == xi::SpellGroup::Blue && mainJob != xi::Job::BLU && subJob != xi::Job::BLU)
             {
                 continue;
             }
@@ -591,10 +591,10 @@ auto LoadTrust(CCharEntity* PMaster, uint32 TrustID, const trustutils::SquadSpec
             }
 
             const bool alreadyListed = std::ranges::any_of(known->m_spellList, [&](const MobSpell_t& listed)
-                                                           { return listed.spellId == static_cast<SpellID>(id) && mainLevel >= listed.min_level && mainLevel <= listed.max_level; });
+                                                           { return listed.spellId == static_cast<xi::Spell>(id) && mainLevel >= listed.min_level && mainLevel <= listed.max_level; });
             if (!alreadyListed)
             {
-                known->AddSpell(static_cast<SpellID>(id), 0, 255);
+                known->AddSpell(static_cast<xi::Spell>(id), 0, 255);
             }
         }
 
@@ -607,7 +607,7 @@ auto LoadTrust(CCharEntity* PMaster, uint32 TrustID, const trustutils::SquadSpec
         if (PTrust->SpellContainer != nullptr)
         {
             PTrust->SpellContainer->ClearSpells();
-            std::set<SpellID> castable;
+            std::set<xi::Spell> castable;
             for (const auto& entry : known->m_spellList)
             {
                 if (mainLevel < entry.min_level || mainLevel > entry.max_level)

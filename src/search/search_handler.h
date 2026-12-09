@@ -78,6 +78,7 @@ private:
     void SendPlayersList(const SearchRequest& sr);
 
     Scheduler&               scheduler_;
+    uint32                   requesterAccId_ = 0; /* LD: requester account id for per-player search prefs */
     blowfish_t               blowfish_;
     std::deque<SearchPacket> searchPackets_;
 

@@ -752,49 +752,97 @@ auto CZoneEntities::CharListEmpty() const -> bool
     return m_charList.empty();
 }
 
+/* LD FIX FOREACH ITERATOR INVALIDATION: snapshot before iterating - see 141_zone_entities_foreach_snapshot.py */
 void CZoneEntities::ForEachChar(FnRef<void(CCharEntity*)> func)
 {
+    std::vector<CCharEntity*> snapshot;
+    snapshot.reserve(m_charList.size());
     FOR_EACH_PAIR_CAST_SECOND(CCharEntity*, PChar, m_charList)
+    {
+        snapshot.push_back(PChar);
+    }
+
+    for (auto* PChar : snapshot)
     {
         func(PChar);
     }
 }
 
+/* LD FIX FOREACH ITERATOR INVALIDATION: snapshot before iterating - see 141_zone_entities_foreach_snapshot.py */
 void CZoneEntities::ForEachMob(FnRef<void(CMobEntity*)> func)
 {
+    std::vector<CMobEntity*> snapshot;
+    snapshot.reserve(m_mobList.size());
     FOR_EACH_PAIR_CAST_SECOND(CMobEntity*, PMob, m_mobList)
+    {
+        snapshot.push_back(PMob);
+    }
+
+    for (auto* PMob : snapshot)
     {
         func(PMob);
     }
 }
 
+/* LD FIX FOREACH ITERATOR INVALIDATION: snapshot before iterating - see 141_zone_entities_foreach_snapshot.py */
 void CZoneEntities::ForEachNpc(FnRef<void(CNpcEntity*)> func)
 {
+    std::vector<CNpcEntity*> snapshot;
+    snapshot.reserve(m_npcList.size());
     FOR_EACH_PAIR_CAST_SECOND(CNpcEntity*, PNpc, m_npcList)
+    {
+        snapshot.push_back(PNpc);
+    }
+
+    for (auto* PNpc : snapshot)
     {
         func(PNpc);
     }
 }
 
+/* LD FIX FOREACH ITERATOR INVALIDATION: snapshot before iterating - see 141_zone_entities_foreach_snapshot.py */
 void CZoneEntities::ForEachTrust(FnRef<void(CTrustEntity*)> func)
 {
+    std::vector<CTrustEntity*> snapshot;
+    snapshot.reserve(m_trustList.size());
     FOR_EACH_PAIR_CAST_SECOND(CTrustEntity*, PTrust, m_trustList)
+    {
+        snapshot.push_back(PTrust);
+    }
+
+    for (auto* PTrust : snapshot)
     {
         func(PTrust);
     }
 }
 
+/* LD FIX FOREACH ITERATOR INVALIDATION: snapshot before iterating - see 141_zone_entities_foreach_snapshot.py */
 void CZoneEntities::ForEachPet(FnRef<void(CPetEntity*)> func)
 {
+    std::vector<CPetEntity*> snapshot;
+    snapshot.reserve(m_petList.size());
     FOR_EACH_PAIR_CAST_SECOND(CPetEntity*, PPet, m_petList)
+    {
+        snapshot.push_back(PPet);
+    }
+
+    for (auto* PPet : snapshot)
     {
         func(PPet);
     }
 }
 
+/* LD FIX FOREACH ITERATOR INVALIDATION: snapshot before iterating - see 141_zone_entities_foreach_snapshot.py */
 void CZoneEntities::ForEachAlly(FnRef<void(CMobEntity*)> func)
 {
+    std::vector<CMobEntity*> snapshot;
+    snapshot.reserve(m_allyList.size());
     FOR_EACH_PAIR_CAST_SECOND(CMobEntity*, PAlly, m_allyList)
+    {
+        snapshot.push_back(PAlly);
+    }
+
+    for (auto* PAlly : snapshot)
     {
         func(PAlly);
     }

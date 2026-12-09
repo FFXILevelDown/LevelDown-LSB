@@ -234,12 +234,16 @@ public:
     void applyPetModifiers(CPetEntity* PPet);
     void removePetModifiers(CPetEntity* PPet);
 
+    /* LD FIX FORALLIANCE/FORPARTY ITERATOR INVALIDATION: snapshot members before invoking
+       a callback that can re-enter party membership changes (e.g. Lua calling into
+       CParty::RemoveMember), which otherwise mutates the vector mid-iteration. */
     template <typename F, typename... Args>
     void ForParty(F func, Args&&... args)
     {
         if (PParty)
         {
-            for (auto PMember : PParty->members)
+            const auto membersSnapshot = PParty->members;
+            for (auto PMember : membersSnapshot)
             {
                 func(PMember, std::forward<Args>(args)...);
             }
@@ -257,9 +261,11 @@ public:
         {
             if (PParty->m_PAlliance)
             {
-                for (auto PAllianceParty : PParty->m_PAlliance->partyList)
+                const auto alliancePartiesSnapshot = PParty->m_PAlliance->partyList;
+                for (auto PAllianceParty : alliancePartiesSnapshot)
                 {
-                    for (auto PMember : PAllianceParty->members)
+                    const auto membersSnapshot = PAllianceParty->members;
+                    for (auto PMember : membersSnapshot)
                     {
                         func(PMember, std::forward<Args>(args)...);
                     }
@@ -267,7 +273,8 @@ public:
             }
             else
             {
-                for (auto PMember : PParty->members)
+                const auto membersSnapshot = PParty->members;
+                for (auto PMember : membersSnapshot)
                 {
                     func(PMember, std::forward<Args>(args)...);
                 }

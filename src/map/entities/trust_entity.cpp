@@ -34,6 +34,7 @@
 #include "enmity_container.h"
 #include "entities/char_entity.h"
 #include "lua/luautils.h"
+#include "mob_spell_list.h"
 #include "packets/entity_set_name.h"
 #include "packets/s2c/0x0df_group_attr.h"
 #include "recast_container.h"
@@ -70,6 +71,30 @@ CTrustEntity::CTrustEntity(CCharEntity* PChar, uint32 trustId, IsPassiveTrust is
 CTrustEntity::~CTrustEntity()
 {
     TracyZoneScoped;
+
+    /* LD AI PLAYERS SQUAD TRUST ENTITY */
+    // The squad mate's own spell list (see trustutils.cpp) belongs to this trust
+    if (squadSpellList_ != nullptr)
+    {
+        if (m_SpellListContainer == squadSpellList_)
+        {
+            m_SpellListContainer = nullptr;
+        }
+
+        delete squadSpellList_;
+        squadSpellList_ = nullptr;
+    }
+
+    // Never leave a pet pointing at a deleted master (it despawns itself on its next tick once it has no master)
+    if (PPet != nullptr)
+    {
+        if (PPet->PMaster == this)
+        {
+            PPet->PMaster = nullptr;
+        }
+
+        PPet = nullptr;
+    }
 }
 
 auto CTrustEntity::trustID() const -> uint32
@@ -134,6 +159,12 @@ void CTrustEntity::FadeOut()
 
 void CTrustEntity::Die()
 {
+    // Squad mates can have pets (a wyvern, an avatar). The pet goes when its master does.
+    if (PPet != nullptr && !PPet->isDead())
+    {
+        PPet->Die();
+    }
+
     luautils::OnMobDeath(this, nullptr);
     PEnmityContainer->Clear();
     PAI->ClearStateStack();
@@ -153,6 +184,15 @@ void CTrustEntity::Spawn()
     // starts roaming. A trust's level and stats are set at summon, and it spawns next to its master.
     // NOLINTNEXTLINE(bugprone-parent-virtual-call): Grandparent call, skips CMobEntity's impl on purpose.
     CBattleEntity::Spawn();
+
+    // CBaseEntity::Spawn() (called above) wipes local vars via ResetLocalVars(), including the SQUAD_ID
+    // tag trustutils::SpawnTrust's LoadTrust step just set on this trust before Spawn() runs - put it
+    // back from the member so squad code (trust_controller.cpp, the squad Lua module) can still find it.
+    if (squadId_ != 0)
+    {
+        SetLocalVar("SQUAD_ID", squadId_);
+    }
+
     luautils::OnMobSpawn(this);
 
     // Recompute derived HP/MP after spawn-time modifiers (e.g. HPP/MPP)
@@ -206,6 +246,12 @@ auto CTrustEntity::ValidTarget(CBattleEntity* PInitiator, xi::TargetType targetF
 
 void CTrustEntity::OnDespawn(CDespawnState& /*unused*/)
 {
+    // Squad mates can have pets (a wyvern, an avatar). The pet goes when its master does.
+    if (PPet != nullptr && !PPet->isDead())
+    {
+        PPet->Die();
+    }
+
     if (GetHPP() > 0)
     {
         // Don't call this when despawning after being killed

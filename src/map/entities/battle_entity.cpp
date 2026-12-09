@@ -3734,6 +3734,10 @@ auto CBattleEntity::OnAttack(CBattleEntity* PTarget, action_t& action) -> bool
         action_result_t& actionResult = list.addResult();
         // Reference to the current swing.
         CAttack& attack = attackRound.GetCurrentAttack();
+        /* LD FIX ZANSHIN DANGLING ATTACK REF */
+        // Cache this now: AddAttackSwing(ZANSHIN, ...) below can grow m_attackSwings and
+        // reallocate its backing store, which would leave the 'attack' reference above dangling.
+        const bool isFirstSwingBeforeZanshin = attack.IsFirstSwing();
 
         // Set the swing animation.
         actionResult.animation = static_cast<ActionAnimation>(attack.GetAnimationID());
@@ -4052,7 +4056,7 @@ auto CBattleEntity::OnAttack(CBattleEntity* PTarget, action_t& action) -> bool
             }
         }
 
-        if (attack.IsFirstSwing())
+        if (isFirstSwingBeforeZanshin) /* LD FIX ZANSHIN DANGLING ATTACK REF */
         {
             StatusEffectContainer->DelStatusEffectSilent(xi::StatusEffect::SneakAttack);
             StatusEffectContainer->DelStatusEffectSilent(xi::StatusEffect::TrickAttack);

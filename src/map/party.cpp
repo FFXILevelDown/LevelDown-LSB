@@ -684,7 +684,7 @@ void CParty::AddMember(CBattleEntity* PEntity)
                     }
                     if (charutils::GetCharVar(PChar, "[ML]ShowFlags") > 0)
                     {
-                        PChar->pushPacket<GP_SERV_COMMAND_BATTLE_MESSAGE>(PChar, PChar, charutils::GetCharVar(PSyncChar, "[ML]ShowLv"), 0, static_cast<MsgBasic>(814));
+                        PChar->pushPacket<GP_SERV_COMMAND_BATTLE_MESSAGE>(PChar, PChar, charutils::GetCharVar(PSyncChar, "[ML]ShowLv"), 0, static_cast<xi::MsgBasic>(814));
                     }
                 }
                 PChar->loc.zone->PushPacket(PChar, CHAR_INRANGE, std::make_unique<CCharSyncPacket>(PChar, CharSyncRecipient::Others));
@@ -1153,7 +1153,7 @@ void CParty::SetSyncTarget(const std::string& MemberName, MsgStd message)
                             }
                             if (charutils::GetCharVar(member, "[ML]ShowFlags") > 0)
                             {
-                                member->pushPacket<GP_SERV_COMMAND_BATTLE_MESSAGE>(member, member, charutils::GetCharVar(PSyncChar, "[ML]ShowLv"), 0, static_cast<MsgBasic>(814));
+                                member->pushPacket<GP_SERV_COMMAND_BATTLE_MESSAGE>(member, member, charutils::GetCharVar(PSyncChar, "[ML]ShowLv"), 0, static_cast<xi::MsgBasic>(814));
                             }
                         }
                         member->loc.zone->PushPacket(member, CHAR_INRANGE, std::make_unique<CCharSyncPacket>(member, CharSyncRecipient::Others));

@@ -207,10 +207,14 @@ void CZoneInstance::IncreaseZoneCounter(CCharEntity* PChar)
         return;
     }
 
+    /* CUSTOM ZONEINSTANCE TREASUREPOOL LEAK GUARD */
     if (PChar->PTreasurePool != nullptr)
     {
-        ShowWarning("PTreasurePool was not empty for %s.", PChar->getName());
-        return;
+        // See CZone::IncreaseZoneCounter -- this pointer may already be freed (not just stale), so
+        // don't call into it; just drop the reference. Identity comparisons elsewhere in the pool
+        // no longer dereference Lotters entries, so an orphaned entry here can't crash anyone else.
+        ShowWarning("PTreasurePool was not empty for %s; dropping stale reference.", PChar->getName());
+        PChar->PTreasurePool = nullptr;
     }
 
     // return char to instance (d/c or logout)

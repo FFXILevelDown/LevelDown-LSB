@@ -106,6 +106,7 @@ void CTreasurePool::addMember(CCharEntity* PChar)
     updatePool(PChar);
 }
 
+/* CUSTOM TREASUREPOOL IDENTITY BY CHARID */
 void CTreasurePool::delMember(CCharEntity* PChar)
 {
     if (PChar == nullptr || PChar->PTreasurePool != this)
@@ -122,7 +123,7 @@ void CTreasurePool::delMember(CCharEntity* PChar)
         std::erase_if(m_PoolItems[i].Lotters,
                       [PChar](const LotInfo& info)
                       {
-                          return PChar->id == info.member->id;
+                          return PChar->id == info.charId;
                       });
     }
 
@@ -341,6 +342,7 @@ void CTreasurePool::lotItem(CCharEntity* PChar, uint8 SlotID, uint16 Lot)
     LotInfo li;
     li.lot    = Lot;
     li.member = PChar;
+    li.charId = PChar->id;
 
     m_PoolItems[SlotID].Lotters.emplace_back(li);
 
@@ -385,12 +387,13 @@ void CTreasurePool::passItem(CCharEntity* PChar, uint8 SlotID)
     LotInfo li;
     li.lot               = 0;
     li.member            = PChar;
+    li.charId            = PChar->id;
     bool hasLottedBefore = false;
 
     // if this member has lotted on this item previously, set their lot to 0.
     for (auto& Lotter : m_PoolItems[SlotID].Lotters)
     {
-        if (Lotter.member->id == PChar->id)
+        if (Lotter.charId == PChar->id)
         {
             Lotter.lot      = 0;
             hasLottedBefore = true;
@@ -439,7 +442,7 @@ auto CTreasurePool::hasLottedItem(CCharEntity* PChar, uint8 SlotID) -> bool
     return std::ranges::any_of(m_PoolItems[SlotID].Lotters,
                                [&](const auto& lotter)
                                {
-                                   return lotter.member->id == PChar->id;
+                                   return lotter.charId == PChar->id;
                                });
 }
 
@@ -455,7 +458,7 @@ auto CTreasurePool::hasPassedItem(CCharEntity* PChar, uint8 SlotID) -> bool
     const auto it = std::ranges::find_if(lotters,
                                          [&](const auto& lotter)
                                          {
-                                             return lotter.member->id == PChar->id;
+                                             return lotter.charId == PChar->id;
                                          });
 
     return it != lotters.end() && it->lot == 0;
@@ -500,7 +503,9 @@ void CTreasurePool::checkTreasureItem(timer::time_point tick, uint8 SlotID)
         }
 
         // Check to see if we have any lotters (excluding anyone who passed)
-        if (highestInfo.member != nullptr && highestInfo.lot != 0)
+        // isMember() guards against a stale Lotters entry whose owner already left this pool
+        // through a path that didn't clean up Lotters (member would otherwise be dereferenced here).
+        if (highestInfo.member != nullptr && highestInfo.lot != 0 && isMember(highestInfo.member))
         {
             if (highestInfo.member->getStorage(xi::Container::Inventory)->GetFreeSlotsCount() != 0)
             {

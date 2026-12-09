@@ -18,6 +18,7 @@
 #include "data/datasets/job_points/dataset.h"
 #include "entities/battle_entity.h"
 #include "entities/char_entity.h"
+#include "status_effect_container.h" /* LD PARAGON RETAIL RATES */
 
 #include "packets/s2c/0x0aa_magic_data.h"
 #include "utils/charutils.h"
@@ -229,7 +230,8 @@ auto CJobPoints::GetAllJobPoints() -> JobPoints_t*
 
 auto CJobPoints::AddCapacityPoints(uint16 amount) -> bool
 {
-    uint32 adjustedCapacity = m_jobPoints[static_cast<uint8>(m_PChar->GetMJob())].capacityPoints + amount * settings::get<float>("map.CAPACITY_RATE");
+    const float cpRate = m_PChar->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::ParagonTrial) ? 1.0f : settings::get<float>("map.CAPACITY_RATE"); /* LD PARAGON RETAIL RATES */
+    uint32 adjustedCapacity = m_jobPoints[static_cast<uint8>(m_PChar->GetMJob())].capacityPoints + amount * cpRate;
     uint16 currentJobPoints = this->GetJobPoints();
 
     if (adjustedCapacity >= 30000)

@@ -204,7 +204,7 @@ void CEnmityContainer::UpdateEnmity(CBattleEntity* PEntity, int32 CE, int32 VE, 
         // Enforce TH8 as max for THF main and TH4 as non-THF main
         if (PEntity->GetMJob() != xi::Job::THF)
         {
-            THlevel = std::min<int16>(4, PEntity->getMod(xi::Mod::TREASURE_HUNTER));
+            THlevel = std::min<int16>(25, PEntity->getMod(xi::Mod::TREASURE_HUNTER)); /* CUSTOM 25 TH CAP */
         }
 
         m_EnmityHolder->m_THLvl = std::max(m_EnmityHolder->m_THLvl, THlevel);

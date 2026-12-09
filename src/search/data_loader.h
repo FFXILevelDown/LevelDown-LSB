@@ -109,6 +109,7 @@ public:
     auto GetPartyList(uint32 PartyID, uint32 AllianceID) const -> std::vector<SearchEntity>;
     auto GetLinkshellList(uint32 LinkshellID) const -> std::vector<SearchEntity>;
     auto GetPlayersList(SearchRequest sr, int* count) const -> std::vector<SearchEntity>;
+    auto GetAccIdByIp(const std::string& ip) const -> uint32; /* LD: best-effort requester lookup for per-player search prefs */
     auto GetSearchComment(uint32 playerId) const -> std::string;
     auto GetAHItemsToCategory(uint8 ahCategoryID, const std::vector<AuctionQueryParam>& params) const -> std::vector<AuctionHouseItem>;
     auto GetAHItemFromItemID(uint16 ItemID) const -> AuctionHouseItem;

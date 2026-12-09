@@ -1656,7 +1656,7 @@ void CCharEntity::OnCastFinished(CMagicState& state, action_t& action)
         }
     }
     // LD: the first Blue Magic cast spends these, hit or miss
-    if (PSpell->getSpellGroup() == SPELLGROUP_BLUE)
+    if (PSpell->getSpellGroup() == xi::SpellGroup::Blue)
     {
         if (StatusEffectContainer->HasStatusEffect(xi::StatusEffect::ChainAffinity))
         {
@@ -1672,12 +1672,12 @@ void CCharEntity::OnCastFinished(CMagicState& state, action_t& action)
         StatusEffectContainer->DelStatusEffectSilent(xi::StatusEffect::BurstAffinity);
         StatusEffectContainer->DelStatusEffectSilent(xi::StatusEffect::Efflux);
 
-        if (PSpell->getAOE() == SPELLAOE_DIFFUSION)
+        if (PSpell->getAOE() == xi::SpellAoe::Diffusion)
         {
             StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Diffusion);
         }
 
-        if (PSpell->getRequirements() & SPELLREQ_UNBRIDLED_LEARNING)
+        if ((PSpell->getRequirements() & xi::SpellRequirement::UnbridledLearning) != xi::SpellRequirement::None)
         {
             StatusEffectContainer->DelStatusEffect(xi::StatusEffect::UnbridledLearning);
         }

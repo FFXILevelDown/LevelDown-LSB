@@ -589,6 +589,8 @@ auto SearchHandler::ParseSearchRequest(const uint16_t length) -> SearchRequest
     // This function constructs a `search_req` based on which query should be sent to the database.
     // The results from the database will eventually be sent to the client.
     SearchRequest sr;
+    requesterAccId_   = CDataLoader().GetAccIdByIp(ipAddress_); /* LD: requester account id for per-player search prefs */
+    sr.requesterAccId = requesterAccId_;
 
     uint32 bitOffset = 0;
 

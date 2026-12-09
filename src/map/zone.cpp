@@ -884,10 +884,23 @@ void CZone::IncreaseZoneCounter(CCharEntity* PChar)
 {
     TracyZoneScoped;
 
-    if (PChar == nullptr || PChar->loc.zone != nullptr || PChar->PTreasurePool != nullptr)
+    /* CUSTOM ZONE TREASUREPOOL LEAK GUARD */
+    if (PChar == nullptr || PChar->loc.zone != nullptr)
     {
-        ShowWarning("CZone::IncreaseZoneCounter() - PChar is null, or Player zone or Treasure Pools is not null.");
+        ShowWarning("CZone::IncreaseZoneCounter() - PChar is null, or Player zone is not null.");
         return;
+    }
+
+    if (PChar->PTreasurePool != nullptr)
+    {
+        // Should already be null here (the previous zone's CharZoneOut clears it via delMember).
+        // If it isn't, do NOT call into it -- we can't tell whether this pointer is merely stale
+        // or already freed (e.g. a zone-wide pool gets destroy()'d and replaced once its zone empties),
+        // and calling a method on a freed CTreasurePool is undefined behavior. Just drop the reference;
+        // delMember/lotItem/etc. no longer dereference Lotters entries for identity (see treasure_pool.cpp),
+        // so an orphaned entry left behind in the old pool can no longer crash another member's cleanup.
+        ShowWarning("CZone::IncreaseZoneCounter() - PTreasurePool was not null for %s; dropping stale reference.", PChar->getName());
+        PChar->PTreasurePool = nullptr;
     }
 
     PChar->targid = m_zoneEntities->GetNewCharTargID();

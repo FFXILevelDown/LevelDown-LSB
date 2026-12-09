@@ -31,6 +31,7 @@
 #include <cctype>
 #include <compare>
 #include <cstring>
+#include <cstdio>
 #include <limits>
 #include <tuple>
 
@@ -357,6 +358,39 @@ auto CDataLoader::GetPlayersCount(const SearchRequest& sr) const -> uint32
  *          Job ID is 0 for none specified.                              *
  ************************************************************************/
 
+/* LD: best-effort requester lookup for per-player search prefs */
+auto CDataLoader::GetAccIdByIp(const std::string& ip) const -> uint32
+{
+    // Bots never have a real client_addr (always 0, see accounts_sessions), so they can never
+    // match here. Multiple real players searching from behind the same IP/NAT is the one case
+    // this can get wrong - there is no better signal available in this protocol.
+    //
+    // client_addr stores the raw sockaddr_in::s_addr bytes as a uint32 on this little-endian
+    // host (see common/ipp.cpp IPP::getIP()), not MySQL INET_ATON's big-endian-style value, so
+    // the encoding is built by hand here instead.
+    unsigned a = 0;
+    unsigned b = 0;
+    unsigned c = 0;
+    unsigned d = 0;
+    if (std::sscanf(ip.c_str(), "%u.%u.%u.%u", &a, &b, &c, &d) != 4)
+    {
+        return 0;
+    }
+
+    const uint32 addr = (a & 0xFF) | ((b & 0xFF) << 8) | ((c & 0xFF) << 16) | ((d & 0xFF) << 24);
+
+    if (auto rset = db::preparedStmt(
+            "SELECT accid FROM accounts_sessions WHERE client_addr = ? AND client_addr != 0 "
+            "ORDER BY accid DESC LIMIT 1",
+            addr);
+        rset && rset->next())
+    {
+        return rset->get<uint32>("accid");
+    }
+
+    return 0;
+}
+
 auto CDataLoader::GetPlayersList(SearchRequest sr, int* count) const -> std::vector<SearchEntity>
 {
     std::vector<SearchEntity> PlayersList;
@@ -382,6 +416,7 @@ auto CDataLoader::GetPlayersList(SearchRequest sr, int* count) const -> std::vec
         "linkshellid1, linkshellid2 "
         "/* LD MASTER LEVELS SEARCH */ , COALESCE((SELECT value FROM char_vars ldml WHERE ldml.charid = accounts_sessions.charid AND ldml.varname = '[ML]ShowLv'), 0) AS ld_ml_lv, COALESCE((SELECT value FROM char_vars ldmf WHERE ldmf.charid = accounts_sessions.charid AND ldmf.varname = '[ML]ShowFlags'), 0) AS ld_ml_flags "
         "FROM accounts_sessions "
+        "LEFT JOIN accounts ON accounts.id = accounts_sessions.accid "
         "LEFT JOIN accounts_parties USING (charid) "
         "LEFT JOIN chars USING (charid) "
         "LEFT JOIN char_look USING (charid) "
@@ -389,6 +424,7 @@ auto CDataLoader::GetPlayersList(SearchRequest sr, int* count) const -> std::vec
         "LEFT JOIN char_profile USING(charid) "
         "LEFT JOIN char_flags USING(charid) "
         "WHERE charname IS NOT NULL "
+        "AND ((accounts.password IS NULL OR accounts.password != '!bot-account-no-login!') OR EXISTS (SELECT 1 FROM ld_search_prefs lsp WHERE lsp.accid = ? AND lsp.show_bots = 1)) " /* LD: per-player bot search preference */
         "AND (? = 0 OR mjob = ?) "
         "AND (? = 0 OR (seacom_type & 0xF0) = ?) "
         "ORDER BY charname ASC");
@@ -399,6 +435,7 @@ auto CDataLoader::GetPlayersList(SearchRequest sr, int* count) const -> std::vec
         "/* LD MASTER LEVELS SEARCH */ , COALESCE((SELECT value FROM char_vars ldml WHERE ldml.charid = accounts_sessions.charid AND ldml.varname = '[ML]ShowLv'), 0) AS ld_ml_lv, COALESCE((SELECT value FROM char_vars ldmf WHERE ldmf.charid = accounts_sessions.charid AND ldmf.varname = '[ML]ShowFlags'), 0) AS ld_ml_flags "
         "FROM JSON_TABLE(?, '$[*]' COLUMNS (charid INT UNSIGNED PATH '$')) AS ids "
         "JOIN accounts_sessions USING (charid) "
+        "LEFT JOIN accounts ON accounts.id = accounts_sessions.accid "
         "LEFT JOIN accounts_parties USING (charid) "
         "LEFT JOIN chars USING (charid) "
         "LEFT JOIN char_look USING (charid) "
@@ -406,14 +443,15 @@ auto CDataLoader::GetPlayersList(SearchRequest sr, int* count) const -> std::vec
         "LEFT JOIN char_profile USING(charid) "
         "LEFT JOIN char_flags USING(charid) "
         "WHERE charname IS NOT NULL "
+        "AND ((accounts.password IS NULL OR accounts.password != '!bot-account-no-login!') OR EXISTS (SELECT 1 FROM ld_search_prefs lsp WHERE lsp.accid = ? AND lsp.show_bots = 1)) " /* LD: per-player bot search preference */
         "AND (? = 0 OR mjob = ?) "
         "AND (? = 0 OR (seacom_type & 0xF0) = ?) "
         "ORDER BY charname ASC");
 
     // The second statement's ids are still bound as a JSON array for JSON_TABLE.
     const auto rset = ids.empty()
-                          ? db::preparedStmt(everyone, sr.jobid, sr.jobid, sr.commentType, sr.commentType)
-                          : db::preparedStmt(byIds, fmt::format("[{}]", fmt::join(ids, ",")), sr.jobid, sr.jobid, sr.commentType, sr.commentType);
+                          ? db::preparedStmt(everyone, sr.requesterAccId, sr.jobid, sr.jobid, sr.commentType, sr.commentType)
+                          : db::preparedStmt(byIds, fmt::format("[{}]", fmt::join(ids, ",")), sr.requesterAccId, sr.jobid, sr.jobid, sr.commentType, sr.commentType);
     if (rset && rset->rowsCount())
     {
         while (rset->next())

@@ -121,8 +121,14 @@ auto writeMiniDump(PEXCEPTION_POINTERS info) -> Maybe<std::string>
     mei.ExceptionPointers = info;
     mei.ClientPointers    = FALSE;
 
+    /* LD FIX MINIDUMP CAPTURE INDIRECT MEMORY: see 142_minidump_capture_more_memory.py */
+    const auto dumpType = static_cast<MINIDUMP_TYPE>(
+        MiniDumpWithDataSegs |
+        MiniDumpWithIndirectlyReferencedMemory |
+        MiniDumpWithThreadInfo);
+
     const auto ok = MiniDumpWriteDump(
-        GetCurrentProcess(), GetCurrentProcessId(), hFile, MiniDumpNormal, &mei, nullptr, nullptr);
+        GetCurrentProcess(), GetCurrentProcessId(), hFile, dumpType, &mei, nullptr, nullptr);
 
     CloseHandle(hFile);
     if (!ok)

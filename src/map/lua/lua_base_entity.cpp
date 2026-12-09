@@ -11940,7 +11940,7 @@ void CLuaBaseEntity::setBlueSpell(uint16 spellID, uint8 slotIndex, bool adding)
     }
 
     auto* PChar  = static_cast<CCharEntity*>(m_PBaseEntity);
-    auto* PSpell = static_cast<CBlueSpell*>(spell::GetSpell(static_cast<SpellID>(spellID)));
+    auto* PSpell = static_cast<CBlueSpell*>(spell::GetSpell(static_cast<xi::Spell>(spellID))); /* LD FIX SPELLID RENAME */
     if (PSpell)
     {
         blueutils::SetBlueSpell(PChar, PSpell, slotIndex, adding);
