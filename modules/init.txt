@@ -80,7 +80,7 @@ LevelDown Custom Modules/content/LD Odyssey/
 #LevelDown Custom Modules/content/LD Halloween Event/data/
 LevelDown Custom Modules/content/LD Augment NPCs/
 LevelDown Custom Modules/content/LD VoidWalker/
-#LevelDown Custom Modules/content/LD Sinister Reign/
+LevelDown Custom Modules/content/LD Sinister Reign/
 LevelDown Custom Modules/content/LD Web Vault/
 custom/lua/test_npcs_in_gm_home.lua
 # Mob name rules for skipping the level 100+ stat scaling (needs core patches 66 and 67)
