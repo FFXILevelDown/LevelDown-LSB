@@ -548,26 +548,17 @@ describe('LD World Boss', function()
         assert(xi.wb.points.add(player, 'damage', 100) == 100, 'no points after moving')
     end)
 
-    it('Mark of the Hunt: moving passes, staying put sends the player home', function()
+    it('the GM report flags a player standing still, and the boss taunts', function()
         local mob, _, player = startBahamut()
         xi.wb.points.add(player, 'damage', 100)
-        local rec = xi.wb.points.get(player)
 
-        xi.wb.watch.mark(mob, player)
-        player:setPos(player:getXPos() + xi.wb.settings.markYalms + 1, player:getYPos(), player:getZPos())
-        xi.wb.watch.resolveMarks(mob)
-        assert(rec.marksPassed == 1, 'moving did not pass the mark')
-
-        xi.wb.watch.mark(mob, player)
-        advance(xi.wb.settings.markSeconds + 1)
-        xi.wb.watch.resolveMarks(mob)
-        assert(rec.marksFailed == 1, 'standing still did not fail the mark')
+        advance(xi.wb.settings.stillSeconds + 1)
+        xi.wb.points.add(player, 'damage', 100)
 
         local rows = xi.wb.watch.report()
-        assert(#rows == 1 and rows[1].flagged, 'the GM report did not flag the failed mark')
+        assert(#rows == 1 and rows[1].flagged, 'the GM report did not flag the player standing still')
 
         xi.wb.watch.taunt(mob)
-        xi.wb.watch.markRandom(mob)
     end)
 
     it('has the Limbus augment bundles from the client and a bundle for every Limbus piece', function()
