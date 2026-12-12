@@ -454,10 +454,12 @@ auto curveValue(const CurvePoint (&curve)[N], uint8 level) -> float
     return curve[N - 1].value;
 }
 
-constexpr CurvePoint kDefCurve[] = { { 99, 377 }, { 107, 590 }, { 114, 620 }, { 125, 899 }, { 130, 1036 }, { 139, 1306 }, { 150, 1735 } };
-constexpr CurvePoint kEvaCurve[] = { { 99, 430 }, { 107, 676 }, { 114, 700 }, { 125, 935 }, { 130, 1073 }, { 139, 1344 }, { 142, 1462 }, { 150, 1774 } };
-constexpr CurvePoint kAttCurve[] = { { 99, 690 }, { 114, 1125 }, { 134, 1710 }, { 150, 2174 } };
-constexpr CurvePoint kAccCurve[] = { { 99, 506 }, { 107, 617 }, { 114, 728 }, { 125, 935 }, { 135, 1213 }, { 150, 1774 } };
+// All four curves are 70% of the original retail-tracked values (2026-12-11). The 11-09 to 12-07 cuts in this patch
+// never reached mobutils.cpp (the runner skipped the patch once its marker was in place), so live only ever ran 100%.
+constexpr CurvePoint kDefCurve[] = { { 99, 264 }, { 107, 413 }, { 114, 434 }, { 125, 629 }, { 130, 725 }, { 139, 914 }, { 150, 1215 } };
+constexpr CurvePoint kEvaCurve[] = { { 99, 301 }, { 107, 473 }, { 114, 490 }, { 125, 655 }, { 130, 751 }, { 139, 941 }, { 142, 1023 }, { 150, 1242 } };
+constexpr CurvePoint kAttCurve[] = { { 99, 483 }, { 114, 788 }, { 134, 1197 }, { 150, 1522 } };
+constexpr CurvePoint kAccCurve[] = { { 99, 354 }, { 107, 432 }, { 114, 510 }, { 125, 655 }, { 135, 849 }, { 150, 1242 } };
 
 // DEF/EVA rank spread at level 99 from Studio Gobli's formulas, relative to rank C, which the curves describe
 auto defEvaRankScale(uint8 rank) -> float
