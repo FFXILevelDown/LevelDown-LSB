@@ -58,17 +58,28 @@ template <class Dataset>
 auto loadZoneFile(const xi::ZoneId zoneId) -> std::optional<typename Dataset::Records>
 {
     const auto basePath = zoneFilePath(zoneId, Dataset::kDataPath);
-    if (!std::filesystem::exists(basePath))
+    const auto modules  = getDataModulePaths(zoneDataName(zoneId, Dataset::kDataPath), ".yaml");
+
+    /* LD MODULE ONLY ZONE FILES */
+    const auto hasBase = std::filesystem::exists(basePath);
+    if (!hasBase && modules.empty())
     {
         return std::nullopt;
     }
 
-    const auto modules = getDataModulePaths(zoneDataName(zoneId, Dataset::kDataPath), ".yaml");
-
     try
     {
         // Deep merge active module overlays and sanitize numeric entity keys
-        const auto mergedText = fixNumericKeys(loadMergedYaml(basePath, modules));
+        const auto mergedText = fixNumericKeys([&]
+        {
+            if (hasBase)
+            {
+                return loadMergedYaml(basePath, modules);
+            }
+
+            // No core file: the first module file is the base, the rest merge onto it
+            return loadMergedYaml(modules.front(), std::span<const std::string>(modules).subspan(1));
+        }());
         auto records = Dataset::decode(mergedText);
 
         if constexpr (requires { Dataset::verifyZone(records, zoneId); })

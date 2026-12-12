@@ -2011,23 +2011,45 @@ auto CZoneEntities::charTick(CCharEntity* PChar, timer::time_point tick) -> Task
 
     ShowTraceFmt("CZoneEntities::ZoneServer: Char: {} ({})", PChar->getName(), PChar->id);
 
+    /* LD CHARTICK TIMING */
+    constexpr auto ldSlowStepThreshold = std::chrono::milliseconds(500);
+    auto           ldStepStart         = timer::now();
+    const auto     ldLogSlowStep       = [&](const char* step)
+    {
+        const auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(timer::now() - ldStepStart);
+        if (elapsed >= ldSlowStepThreshold)
+        {
+            ShowWarningFmt("CZoneEntities::charTick slow step: {} took {}ms ({}, id {})", step, elapsed.count(), PChar->getName(), PChar->id);
+        }
+        ldStepStart = timer::now();
+    };
+
     if (PChar->status != xi::Status::Shutdown)
     {
+        /* LD CHARTICK STEP TRACE */
+        ShowTraceFmt("CZoneEntities::charTick: entering PRecastContainer::Check ({})", PChar->getName());
         PChar->PRecastContainer->Check();
+        ldLogSlowStep("PRecastContainer::Check");
 
+        ShowTraceFmt("CZoneEntities::charTick: entering StatusEffectContainer checks ({})", PChar->getName());
         PChar->StatusEffectContainer->CheckEffectsExpiry(tick);
         if (tick > m_EffectCheckTime)
         {
             PChar->StatusEffectContainer->TickRegen(tick);
             PChar->StatusEffectContainer->TickEffects(tick);
         }
+        ldLogSlowStep("StatusEffectContainer checks");
 
+        ShowTraceFmt("CZoneEntities::charTick: entering PAI::Tick ({})", PChar->getName());
         co_await PChar->PAI->Tick(tick);
+        ldLogSlowStep("PAI::Tick (combat tick)");
 
+        ShowTraceFmt("CZoneEntities::charTick: entering PTreasurePool::checkItems ({})", PChar->getName());
         if (PChar->PTreasurePool)
         {
             PChar->PTreasurePool->checkItems(tick);
         }
+        ldLogSlowStep("PTreasurePool::checkItems");
     }
 
     if (PChar->requestedZoneChange || PChar->requestedWarp != WarpRequest::None || PChar->status == xi::Status::Shutdown)
