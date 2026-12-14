@@ -413,6 +413,32 @@ describe('LD Paragon', function()
             assert(mob:getMobMod(xi.mobMod.SKILL_LIST) == P.data.echoKit.BLM.skills, 'the BLM Echo should use the staff skill list')
         end)
 
+        it('walks a GM through the spots with !paragon goto / next and keeps seeall on', function()
+            local gm  = xi.test.world:spawnPlayer({ zone = xi.zone.SOUTH_GUSTABERG, job = xi.job.WAR, level = 99 })
+            local cmd = xi.commands.paragon
+            local war = P.echoes.WAR[1]
+
+            cmd.onTrigger(gm, 'goto', 'WAR1', 'trace1')
+            assert(math.abs(gm:getXPos() - war.points[1].x) < 0.01 and math.abs(gm:getZPos() - war.points[1].z) < 0.01,
+                string.format('goto lands on WAR1 trace1 (at %.2f %.2f)', gm:getXPos(), gm:getZPos()))
+            assert(gm:getCharVar('[Paragon]SeeAll') == 1 and gm:getLocalVar('LD_VisAll') == 1, 'goto turns seeall on and saves it')
+
+            cmd.onTrigger(gm, 'next')
+            assert(math.abs(gm:getXPos() - war.points[2].x) < 0.01, 'next goes to WAR1 trace2')
+            cmd.onTrigger(gm, 'prev')
+            assert(math.abs(gm:getXPos() - war.points[1].x) < 0.01, 'prev goes back to WAR1 trace1')
+
+            local trace1 = gm:getCharVar('[Paragon]SpotIdx')
+            cmd.onTrigger(gm, 'goto', 'war')
+            assert(gm:getCharVar('[Paragon]SpotIdx') == trace1 - 1, 'goto WAR is WAR1 chronicler, the spot before trace1')
+            assert(math.abs(gm:getXPos() - war.lore.x) < 0.01, 'goto WAR stands on the Chronicler')
+
+            cmd.onTrigger(gm, 'goto', 'nowhere9')
+            assert(gm:getCharVar('[Paragon]SpotIdx') == trace1 - 1, 'an unknown spot does not move the GM')
+            cmd.onTrigger(gm, 'seeall')
+            assert(gm:getCharVar('[Paragon]SeeAll') == 0 and gm:getLocalVar('LD_VisAll') == 0, 'seeall turns it back off')
+        end)
+
         it('shows an Echo hunt only to the player on that Echo', function()
             local war = xi.job.WAR
             xi.test.world:spawnPlayer({ zone = xi.zone.SOUTH_GUSTABERG, job = xi.job.WAR, level = 99 }) -- loads WAR Echo 1's zone
