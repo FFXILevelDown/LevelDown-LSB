@@ -106,32 +106,6 @@ function addBonusesAbility(caster, ele, target, dmg, params)
         mab = (100 + caster:getMod(xi.mod.MATT)) / (100 + target:getMod(xi.mod.MDEF) + mdefBarBonus)
     end
 
-    -- Level correction (mirrors the cRatio correction applied to melee PDIF).
-    -- Without it, magic attack damage against a low MDEF, high level target
-    -- has no level-based brake and can run straight to the display cap.
-    local levelDifFactor = 0
-    if xi.data.levelCorrection.isLevelCorrectedZone(caster) then
-        levelDifFactor = utils.clamp(caster:getMainLvl() - target:getMainLvl(), -38, 38) * 3 / 64
-    end
-
-    -- Only players suffer from negative level difference.
-    if
-        not caster:isPC() and
-        levelDifFactor < 0
-    then
-        levelDifFactor = 0
-    end
-
-    -- Players do not get positive level correction, only monsters.
-    if
-        caster:isPC() and
-        levelDifFactor > 0
-    then
-        levelDifFactor = 0
-    end
-
-    mab = mab + levelDifFactor
-
     if mab < 0 then
         mab = 0
     end
