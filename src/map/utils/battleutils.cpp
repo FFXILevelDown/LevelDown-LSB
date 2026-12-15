@@ -5702,7 +5702,8 @@ auto CalculateSpellCastTime(CBattleEntity* PEntity, CMagicState* PMagicState) ->
         }
     }
 
-    int16 fastCast = std::clamp<int16>(PEntity->getMod(xi::Mod::FASTCAST), -100, 50);
+    /* LD FAST CAST CAP 80 */
+    int16 fastCast = std::clamp<int16>(PEntity->getMod(xi::Mod::FASTCAST), -100, 80);
     if (PSpell->getSkillType() == xi::SkillType::ElementalMagic) // Elemental Celerity reductions
     {
         fastCast += PEntity->getMod(xi::Mod::ELEMENTAL_CELERITY);
