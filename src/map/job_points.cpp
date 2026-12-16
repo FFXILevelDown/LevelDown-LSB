@@ -22,6 +22,7 @@
 
 #include "packets/s2c/0x0aa_magic_data.h"
 #include "utils/charutils.h"
+#include "lua/luautils.h"
 #include "utils/dataset_loader.h"
 
 #include <utility>
@@ -283,7 +284,7 @@ void CJobPoints::SetCapacityPoints(uint16 amount)
 
 auto CJobPoints::GetJobPointValue(const xi::JobPoint jpType) -> uint8
 {
-    if (IsJobPointExist(jpType) && m_PChar->GetMLevel() >= 99 && static_cast<uint8>(m_PChar->GetMJob()) == JobPointsCategoryIndexByJpType(jpType))
+    if (IsJobPointExist(jpType) && ((m_PChar->GetMLevel() == 75 && !m_PChar->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::ParagonTrial) /* LD PARAGON JP LEVEL */) || m_PChar->GetMLevel() >= 99) && static_cast<uint8>(m_PChar->GetMJob()) == JobPointsCategoryIndexByJpType(jpType))
     {
         return GetJobPointType(jpType)->value;
     }
@@ -301,6 +302,17 @@ void LoadGifts()
 
 void RefreshGiftMods(CCharEntity* PChar)
 {
+    // === RAW SOL2 LUA MODULE HOOK ===
+    if (PChar->GetMLevel() < 99)
+    {
+        sol::protected_function customGifts = lua["xi"]["custom_mastery"]["onRefreshGiftMods"];
+        if (customGifts.valid())
+        {
+            customGifts(PChar, PChar->PJobPoints->GetJobPointsSpent());
+        }
+    }
+    // === END RAW SOL2 LUA MODULE HOOK ===
+
     const uint16 totalJpSpent = PChar->PJobPoints->GetJobPointsSpent();
 
     auto* currentGifts = &PChar->PJobPoints->current_gifts;
@@ -318,7 +330,8 @@ void RefreshGiftMods(CCharEntity* PChar)
 
     for (const auto& gift : job->second.Gifts)
     {
-        if (gift.JobPointsSpent > totalJpSpent || PChar->GetMLevel() < 99)
+        // === DUAL-ERA MULTI-TIER GIFT SYSTEM ===
+        if (gift.JobPointsSpent > totalJpSpent || ((PChar->GetMLevel() != 75 || PChar->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::ParagonTrial) /* LD PARAGON JP LEVEL */) && PChar->GetMLevel() < 99))
         {
             break;
         }
