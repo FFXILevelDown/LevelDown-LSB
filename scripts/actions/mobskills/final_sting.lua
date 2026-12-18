@@ -18,14 +18,12 @@ end
 mobskillObject.onMobWeaponSkill = function(mob, target, skill, action)
     local params = {}
 
-    params.baseDamage           = skill:getMobHP()
-    params.fTP                  = { 0.5, 0.5, 0.5 }
-    params.element              = xi.element.NONE
-    params.attackType           = xi.attackType.MAGICAL
-    params.damageType           = xi.damageType.NONE
-    params.shadowBehavior       = xi.mobskills.shadowBehavior.IGNORE_SHADOWS
-    params.skipDamageAdjustment = true
-    params.skipMagicBonusDiff   = true
+    params.baseDamage     = skill:getMobHP() / 3
+    params.fTP            = { 1, 1, 1 }
+    params.element        = xi.element.NONE
+    params.attackType     = xi.attackType.MAGICAL
+    params.damageType     = xi.damageType.NONE
+    params.shadowBehavior = xi.mobskills.shadowBehavior.IGNORE_SHADOWS
 
     local info = xi.mobskills.mobMagicalMove(mob, target, skill, action, params)
 
