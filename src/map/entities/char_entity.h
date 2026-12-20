@@ -105,7 +105,7 @@ struct Fame
     uint16 Adoulin;
 };
 
-inline constexpr std::size_t kTitleListSize = std::to_underlying(xi::data::EnumTraits<xi::Title>::kEntries.back().second) / 8 + 1;
+inline constexpr std::size_t kTitleListSize = std::max<std::size_t>(std::to_underlying(xi::data::EnumTraits<xi::Title>::kEntries.back().second) / 8 + 1, 256); /* LD TITLE LIST 2048 */
 
 struct profile_t
 {

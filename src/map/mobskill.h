@@ -42,7 +42,7 @@ enum AOE_TYPE
     REAR_CONE = 8, // conal AoE behind the source
 };
 
-#define MAX_MOBSKILL_ID 4386 /* CUSTOM MAX MOBSKILL */
+#define MAX_MOBSKILL_ID 4500 /* CUSTOM MAX MOBSKILL 4500 */
 
 class CMobSkill
 {

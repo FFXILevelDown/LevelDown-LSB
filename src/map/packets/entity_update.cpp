@@ -567,7 +567,7 @@ void CEntityUpdatePacket::updateWith(CBaseEntity* PEntity, ENTITYUPDATE type, ui
     }
 
     // Slightly bigger packet to encompass both name and model on first spawn, and only for dynamic entities.
-    const bool ldEquippedDynamic = PEntity->isRenamed && PEntity->look.size == MODEL_EQUIPPED && PEntity->targid >= 0x700; /* LD EQUIPPED SPAWN MERGE */
+    const bool ldEquippedDynamic = (PEntity->isRenamed || PEntity->objtype == TYPE_TRUST) && PEntity->look.size == MODEL_EQUIPPED && PEntity->targid >= 0x700; /* LD EQUIPPED SPAWN MERGE */ /* LD TRUST EQUIPPED NAME */
     if ((type == ENTITY_SPAWN || m_equippedSpawn) && ldEquippedDynamic)
     {
         m_equippedSpawn = true;
