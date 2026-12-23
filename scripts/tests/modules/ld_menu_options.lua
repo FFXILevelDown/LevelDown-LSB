@@ -7,30 +7,48 @@ describe('LD Menu Options', function()
         return player
     end
 
-    it('runs the handler set up for a page and position', function()
-        local player = spawn(99)
-        local ran    = nil
-        xi.ld.menuOptions.handlers[1][13] = function(who)
-            ran = who
+    -- Runs !ldmenu with a test action set up on the entry; returns how often the action ran and what it was given.
+    local function trigger(player, page, position, times, remote)
+        local ran = { count = 0 }
+        xi.ld.menuOptions.actions['ld_test'] =
+        {
+            label  = 'Test',
+            help   = 'Test',
+            remote = remote,
+            run    = function(who, entry)
+                ran.count  = ran.count + 1
+                ran.player = who
+                ran.param  = entry.param
+            end,
+        }
+        xi.ld.menuOptions.entries[page][position] = { action = 'ld_test', param = 'hello' }
+        xi.ld.menuOptions.recent[player:getID()]  = nil
+        for _ = 1, times do
+            xi.ld.menuOptions.command.onTrigger(player, page, position)
         end
 
-        xi.ld.menuOptions.recent[player:getID()] = nil
-        xi.ld.menuOptions.command.onTrigger(player, 1, 13)
-        xi.ld.menuOptions.handlers[1][13] = nil
-        assert(ran == player, 'page 1 position 13 should run its handler')
+        xi.ld.menuOptions.entries[page][position] = nil
+        xi.ld.menuOptions.actions['ld_test']      = nil
+        return ran
+    end
+
+    it('runs the action picked for a page and position', function()
+        local player = spawn(99)
+        local ran    = trigger(player, 1, 13, 1)
+        assert(ran.player == player, 'page 1 position 13 should run its action')
+        assert(ran.param == 'hello', 'the action should get the entry\'s text')
     end)
 
     it('ignores a second command within the wait', function()
         local player = spawn(99)
-        local count  = 0
-        xi.ld.menuOptions.handlers[2][14] = function()
-            count = count + 1
-        end
+        local ran    = trigger(player, 2, 14, 2)
+        assert(ran.count == 1, 'two commands in a row should run the action once')
+    end)
 
-        xi.ld.menuOptions.recent[player:getID()] = nil
-        xi.ld.menuOptions.command.onTrigger(player, 2, 14)
-        xi.ld.menuOptions.command.onTrigger(player, 2, 14)
-        xi.ld.menuOptions.handlers[2][14] = nil
-        assert(count == 1, 'two commands in a row should run the handler once')
+    it('keeps remote actions from Traditional path characters', function()
+        local player = spawn(99)
+        player:setCharVar('Ratio', 1)
+        local ran = trigger(player, 1, 14, 1, true)
+        assert(ran.count == 0, 'a Traditional path character should not run a remote action')
     end)
 end)
