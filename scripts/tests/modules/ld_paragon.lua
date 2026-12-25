@@ -742,6 +742,42 @@ describe('LD Paragon', function()
         assert(player:getMainJob() == xi.job.NIN, 'dormant trial: switching to its job is allowed')
     end)
 
+    it('gives the bonus back after a visit to a job with no trials done', function()
+        player:unlockJob(xi.job.NIN)
+        player:changesJob(xi.job.NIN)
+        player:setsLevel(99)
+        player:gotoMogHouse(xi.zone.SOUTHERN_SAN_DORIA)
+        if player:isInEvent() then
+            player.events:finish()
+        end
+
+        local settle = function()
+            for _ = 1, 3 do
+                xi.test.world:skipTime(1)
+                xi.test.world:tickEntity(player)
+            end
+        end
+
+        settle()
+        local str, vit = player:getMod(xi.mod.STR), player:getMod(xi.mod.VIT)
+
+        P.setChoice(player, xi.job.WAR, 1, 13) -- T1: STR +10 / VIT +10
+        P.refreshBonus(player)
+        assert(player:getMod(xi.mod.STR) == str + 10 and player:getMod(xi.mod.VIT) == vit + 10, 'T1 gives STR +10 / VIT +10')
+
+        player.actions:changeJob(xi.job.NIN)
+        settle()
+        assert(player:getMainJob() == xi.job.NIN, 'on NIN')
+        assert(not player:hasStatusEffect(xi.effect.PARAGON), 'NIN has no trials done, so no bonus')
+
+        player.actions:changeJob(xi.job.WAR)
+        settle()
+        assert(player:getMainJob() == xi.job.WAR, 'back on WAR')
+        assert(player:hasStatusEffect(xi.effect.PARAGON), 'the WAR bonus should be back without zoning')
+        assert(player:getMod(xi.mod.STR) == str + 10, string.format('STR +10 once (%d -> %d)', str, player:getMod(xi.mod.STR)))
+        assert(player:getMod(xi.mod.VIT) == vit + 10, string.format('VIT +10 once (%d -> %d)', vit, player:getMod(xi.mod.VIT)))
+    end)
+
     it('puts the sub job level back after a sub job change during the trial', function()
         player:changesJob(xi.job.THF)
         player:setsLevel(99)
