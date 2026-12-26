@@ -21,9 +21,16 @@ local content = BattlefieldMission:new({
     mission       = xi.mission.id.cop.THE_WARRIORS_PATH,
     requiredVar   = 'Mission[6][748]Status',
     requiredValue = 1,
-
-    title = xi.title.THE_CHEBUKKIS_WORST_NIGHTMARE,
+    grantXP       = 1000,
+    title = xi.title.UNQUENCHABLE_LIGHT,
 })
+
+-- Both titles are granted here. Unquenchable Light is the one left displayed.
+function content:onEventFinishWin(player, csid, option, npc)
+    player:addTitle(xi.title.THE_CHEBUKKIS_WORST_NIGHTMARE)
+
+    BattlefieldMission.onEventFinishWin(self, player, csid, option, npc)
+end
 
 function content:onBattlefieldLoss(player, battlefield)
     player:messageSpecial(sealionsDenID.text.COSMIC_ELUCIDATION)

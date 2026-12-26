@@ -39,42 +39,42 @@ zones[xi.zone.XARCABARD_S] =
         HOMEPOINT_SET                 = 8773, -- Home point set!
     },
     mob =
+    {
+        GRAOULLY = GetFirstID('Graoully'),
+        PRINCE_OROBAS = GetFirstID('Prince_Orobas'),
+
+        VOIDWALKER =
         {
-            GRAOULLY = GetFirstID('Graoully'),
-            PRINCE_OROBAS = GetFirstID('Prince_Orobas'),
-
-            VOIDWALKER =
+            [xi.keyItem.CLEAR_ABYSSITE] =
             {
-                [xi.keyItem.CLEAR_ABYSSITE] =
-                {
-                    17338607, -- Gorehound
-                    17338606, -- Gorehound
-                    17338605, -- Gorehound
-                    17338604, -- Gorehound
-                    17338603, -- Gjenganger
-                    17338602, -- Gjenganger
-                    17338601, -- Gjenganger
-                    17338600, -- Gjenganger
-                },
-
-                [xi.keyItem.COLORFUL_ABYSSITE] =
-                {
-                    17338599, -- Erebus
-                    17338598, -- Feuerunke
-                },
-
-                [xi.keyItem.PURPLE_ABYSSITE] =
-                {
-                    17338597, -- Lord Ruthven
-                },
-
-                [xi.keyItem.BLACK_ABYSSITE] =
-                {
-                    17338596, -- Yilbegan
-                }
+                17338607, -- Gorehound
+                17338606, -- Gorehound
+                17338605, -- Gorehound
+                17338604, -- Gorehound
+                17338603, -- Gjenganger
+                17338602, -- Gjenganger
+                17338601, -- Gjenganger
+                17338600, -- Gjenganger
             },
-            ZIRNITRA = GetFirstID('Zirnitra'),
+
+            [xi.keyItem.COLORFUL_ABYSSITE] =
+            {
+                17338599, -- Erebus
+                17338598, -- Feuerunke
+            },
+
+            [xi.keyItem.PURPLE_ABYSSITE] =
+            {
+                17338597, -- Lord Ruthven
+            },
+
+            [xi.keyItem.BLACK_ABYSSITE] =
+            {
+                17338596, -- Yilbegan
+            }
         },
+        ZIRNITRA = GetFirstID('Zirnitra'),
+    },
 
     npc =
     {

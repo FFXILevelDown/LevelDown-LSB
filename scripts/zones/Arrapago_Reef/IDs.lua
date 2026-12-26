@@ -33,6 +33,8 @@ zones[xi.zone.ARRAPAGO_REEF] =
         THE_PARTY_WILL_BE_REMOVED     = 7912, -- If all party members' HP are still zero after # minute[/s], the party will be removed from the battlefield.
         YOU_NO_REQS                   = 7916, -- You do not meet the requirements to enter the battlefield with your party members. Access is denied.
         YOUR_IMPERIAL_STANDING        = 7932, -- Your Imperial Standing has increased!
+        NOTHING_OUT_OF_ORDINARY_2     = 8038, -- There is nothing out of the ordinary here.
+        YOU_SEE_SOMETHING_SHINY       = 8039, -- You see something shiny on the ground...
         YOU_MUST_BRING                = 8392, -- You must bring %.
         SPINE_CHILL                   = 8404, -- You feel a chill run down your spine!
         PILE_OF_DISCARDED_MATERIALS   = 8435, -- There is a pile of discarded materials here.
@@ -54,17 +56,18 @@ zones[xi.zone.ARRAPAGO_REEF] =
         COMMON_SENSE_SURVIVAL         = 9824, -- It appears that you have arrived at a new survival guide provided by the Adventurers' Mutual Aid Network. Common sense dictates that you should now be able to teleport here from similar tomes throughout the world.
     },
     mob =
-        {
-            APKALLU_NPC           = GetFirstID('Arrapago_Apkallu'),
-            BLOODY_BONES          = GetFirstID('Bloody_Bones'),
-            BUKKI                 = GetFirstID('Bukki'),
-            MEDUSA                = GetFirstID('Medusa'),
-            LIL_APKALLU           = GetFirstID('Lil_Apkallu'),
-            VELIONIS              = GetFirstID('Velionis'),
-            ZAREEHKL_THE_JUBILANT = GetFirstID('Zareehkl_the_Jubilant'),
-            NUHN                  = GetFirstID('Nuhn'),
-            VOIDWATCH             = GetTableOfIDs('Dimgruzub'),
-        },
+    {
+        APKALLU_NPC           = GetFirstID('Arrapago_Apkallu'),
+        BLOODY_BONES          = GetFirstID('Bloody_Bones'),
+        BUKKI                 = GetFirstID('Bukki'),
+        LAMIA_NO19            = GetFirstID('Lamia_No19'),
+        LIL_APKALLU           = GetFirstID('Lil_Apkallu'),
+        MEDUSA                = GetFirstID('Medusa'),
+        NUHN                  = GetFirstID('Nuhn'),
+        VELIONIS              = GetFirstID('Velionis'),
+        ZAREEHKL_THE_JUBILANT = GetFirstID('Zareehkl_the_Jubilant'),
+        VOIDWATCH             = GetTableOfIDs('Dimgruzub'),
+    },
     npc =
     {
     },

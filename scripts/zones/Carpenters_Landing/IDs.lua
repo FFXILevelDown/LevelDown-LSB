@@ -50,15 +50,16 @@ zones[xi.zone.CARPENTERS_LANDING] =
         COMMON_SENSE_SURVIVAL         = 7582, -- It appears that you have arrived at a new survival guide provided by the Adventurers' Mutual Aid Network. Common sense dictates that you should now be able to teleport here from similar tomes throughout the world.
     },
     mob =
-        {
-            ORCTRAP               = GetFirstID('Orctrap'),
-            TEMPEST_TIGON         = GetFirstID('Tempest_Tigon'),
-            OVERGROWN_IVY         = GetFirstID('Overgrown_Ivy'),
-            CRYPTONBERRY_EXECUTOR = GetFirstID('Cryptonberry_Executor'),
-            MYCOPHILE             = GetFirstID('Mycophile'),
-            HERCULES_BEETLE       = GetFirstID('Hercules_Beetle'),
-            PARA                  = GetFirstID('Para'),
-        },
+    {
+        BULLHEADED_GROSVEZ    = GetFirstID('Bullheaded_Grosvez'),
+        CRYPTONBERRY_EXECUTOR = GetFirstID('Cryptonberry_Executor'),
+        HERCULES_BEETLE       = GetFirstID('Hercules_Beetle'),
+        MYCOPHILE             = GetFirstID('Mycophile'),
+        ORCTRAP               = GetFirstID('Orctrap'),
+        OVERGROWN_IVY         = GetFirstID('Overgrown_Ivy'),
+        PARA                  = GetFirstID('Para'),
+        TEMPEST_TIGON         = GetFirstID('Tempest_Tigon'),
+    },
     npc =
     {
         CHUAIE                = GetFirstID('Chuaie'),

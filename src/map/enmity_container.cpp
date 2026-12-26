@@ -31,12 +31,45 @@
 #include "status_effect_container.h"
 #include "utils/battleutils.h"
 #include "utils/zoneutils.h"
+#include "common/logging.h" // LD ENMITY REENTRANCY GUARD CPP
 
 /************************************************************************
  *                                                                       *
  *                                                                       *
  *                                                                       *
  ************************************************************************/
+
+namespace
+{
+    // LD ENMITY REENTRANCY GUARD CPP: diagnostic, temporary. Logs if a mutator below is
+    // re-entered while one is already running on the same container (e.g. a Lua callback
+    // triggered mid-iteration mutates the same mob's enmity list out from under the caller).
+    struct LdEnmityReentrancyGuard
+    {
+        CEnmityContainer* container;
+        CMobEntity*       holder;
+        const char*       where;
+
+        LdEnmityReentrancyGuard(CEnmityContainer* c, CMobEntity* h, const char* w)
+        : container(c)
+        , holder(h)
+        , where(w)
+        {
+            if (container->m_ldReentrancyDepth > 0)
+            {
+                ShowWarningFmt("CEnmityContainer REENTRANCY in {} (depth {}) on holder {} (id {})",
+                               where, container->m_ldReentrancyDepth, holder ? holder->getName() : "?",
+                               holder ? holder->id : 0u);
+            }
+            ++container->m_ldReentrancyDepth;
+        }
+
+        ~LdEnmityReentrancyGuard()
+        {
+            --container->m_ldReentrancyDepth;
+        }
+    };
+} // namespace
 
 CEnmityContainer::CEnmityContainer(CMobEntity* holder)
 : EnmityCap{ settings::get<int32>("map.ENMITY_CAP") }
@@ -58,6 +91,7 @@ CEnmityContainer::~CEnmityContainer()
 void CEnmityContainer::Clear(uint32 EntityID)
 {
     TracyZoneScoped;
+    LdEnmityReentrancyGuard ldGuard(this, m_EnmityHolder, "Clear");
 
     if (EntityID == 0)
     {
@@ -125,6 +159,7 @@ void CEnmityContainer::SetActive(uint32 EntityID, bool active)
 void CEnmityContainer::AddBaseEnmity(CBattleEntity* PChar)
 {
     TracyZoneScoped;
+    LdEnmityReentrancyGuard ldGuard(this, m_EnmityHolder, "AddBaseEnmity");
 
     if (PChar->getZone() != m_EnmityHolder->getZone() || IgnorePets(PChar))
     {
@@ -172,6 +207,7 @@ auto CEnmityContainer::CalculateEnmityBonus(CBattleEntity* PEntity) -> float
 void CEnmityContainer::UpdateEnmity(CBattleEntity* PEntity, int32 CE, int32 VE, bool withMaster, bool tameable, bool directAction)
 {
     TracyZoneScoped;
+    LdEnmityReentrancyGuard ldGuard(this, m_EnmityHolder, "UpdateEnmity");
 
     if (m_EnmityHolder->objtype != ENTITYTYPE::TYPE_MOB) // pets and trusts dont have enmity.
     {
@@ -477,6 +513,7 @@ void CEnmityContainer::UpdateEnmityFromAttack(CBattleEntity* PEntity, int32 Dama
 
 auto CEnmityContainer::GetHighestEnmity() -> CBattleEntity*
 {
+    LdEnmityReentrancyGuard ldGuard(this, m_EnmityHolder, "GetHighestEnmity");
     if (m_EnmityList.empty())
     {
         return nullptr;

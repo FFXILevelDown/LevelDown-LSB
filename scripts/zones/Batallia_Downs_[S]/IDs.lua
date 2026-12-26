@@ -36,44 +36,44 @@ zones[xi.zone.BATALLIA_DOWNS_S] =
     },
 
     mob =
+    {
+        BURLIBIX_BRAWNBACK = GetFirstID('Burlibix_Brawnback'),
+        HABERGOASS         = GetFirstID('Habergoass'),
+        LA_VELUE           = GetFirstID('La_Velue'),
+        MENECHME           = GetFirstID('Menechme'),
+        VOIDWATCH          = GetTableOfIDs('Taweret'),
+
+        VOIDWALKER =
         {
-            BURLIBIX_BRAWNBACK = GetFirstID('Burlibix_Brawnback'),
-            HABERGOASS         = GetFirstID('Habergoass'),
-            LA_VELUE           = GetFirstID('La_Velue'),
-            MENECHME           = GetFirstID('Menechme'),
-            VOIDWATCH          = GetTableOfIDs('Taweret'),
-
-            VOIDWALKER =
+            [xi.keyItem.CLEAR_ABYSSITE] =
             {
-                [xi.keyItem.CLEAR_ABYSSITE] =
-                {
-                    17121722,  -- Lacus
-                    17121721,  -- Thunor
-                    17121720, -- Beorht
-                    17121719, -- Pruina
-                    17121718,  -- Puretos
-                    17121717,  -- Eorthe
-                    17121716, -- Deorc
-                    17121715, -- Aither
-                },
+                17121722,  -- Lacus
+                17121721,  -- Thunor
+                17121720, -- Beorht
+                17121719, -- Pruina
+                17121718,  -- Puretos
+                17121717,  -- Eorthe
+                17121716, -- Deorc
+                17121715, -- Aither
+            },
 
-                [xi.keyItem.COLORFUL_ABYSSITE] =
-                {
-                    17121714, -- Skuld
-                    17121713  -- Urd
-                },
+            [xi.keyItem.COLORFUL_ABYSSITE] =
+            {
+                17121714, -- Skuld
+                17121713  -- Urd
+            },
 
-                [xi.keyItem.YELLOW_ABYSSITE] =
-                {
-                    17121712  -- Verthandi
-                },
+            [xi.keyItem.YELLOW_ABYSSITE] =
+            {
+                17121712  -- Verthandi
+            },
 
-                [xi.keyItem.BLACK_ABYSSITE] =
-                {
-                    17121711  -- Yilbegan
-                }
+            [xi.keyItem.BLACK_ABYSSITE] =
+            {
+                17121711  -- Yilbegan
             }
-        },
+        }
+    },
 
     npc =
     {

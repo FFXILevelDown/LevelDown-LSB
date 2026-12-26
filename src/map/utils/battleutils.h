@@ -31,7 +31,7 @@
 
 enum class ActionReactKind : uint8_t;
 enum class ActionProcSkillChain : uint8_t;
-enum class ActionCategory : uint8_t;
+#include "data/enums/action_category.h"
 #include "data/enums/element.h"
 #include "data/enums/mob_skill.h"
 #include "data/enums/weather.h"
@@ -118,13 +118,17 @@ auto GetPetSkill(uint16 SkillID) -> CPetSkill*;
 
 auto GetWeaponSkills(uint8 skill) -> const std::list<CWeaponSkill*>&;
 auto GetMobSkillList(uint16 listId) -> const std::vector<xi::MobSkill>&;
-auto GetAnimationLock(ActionCategory category, uint16 animation) -> Maybe<timer::duration>;
+auto AddMobSkillList(std::vector<xi::MobSkill> skills) -> uint16;
+auto GetAnimationLock(xi::ActionCategory category, uint16 animation) -> Maybe<timer::duration>;
 
 void FreeWeaponSkillsList();
 void FreeMobSkillList();
 void FreePetSkillList();
 
-auto GetSkillChainEffect(const CBattleEntity* PDefender, uint8 primary, uint8 secondary, uint8 tertiary) -> ActionProcSkillChain;
+/* LD AEONIC SKILLCHAIN */
+auto GetAeonicAftermathLevel(CBattleEntity* PAttacker) -> uint8;
+auto GetAeonicSkillchainProperty(uint16 weaponSkillId) -> xi::SkillchainType;
+auto GetSkillChainEffect(const CBattleEntity* PDefender, uint8 primary, uint8 secondary, uint8 tertiary, uint8 aeonicLevel = 0) -> ActionProcSkillChain;
 auto FormSkillchain(const std::list<xi::SkillchainType>& resonance, const std::list<xi::SkillchainType>& skill) -> xi::SkillchainType;
 auto GetSkillchainTier(xi::SkillchainType skillchain) -> uint8;
 auto GetSkillchainSubeffect(xi::SkillchainType skillchain) -> ActionProcSkillChain;
@@ -205,6 +209,7 @@ auto MagicDmgTaken(CBattleEntity* PDefender, int32 damage, xi::Element element) 
 auto PhysicalDmgTaken(CBattleEntity* PDefender, int32 damage, xi::DamageType damageType, bool IsCovered = false) -> int32;
 auto RangedDmgTaken(CBattleEntity* PDefender, int32 damage, xi::DamageType damageType, bool IsCovered = false) -> int32;
 auto CheckAndApplyDamageCap(int32 damage, CBattleEntity* PDefender) -> int32;
+auto CheckAndApplyDamageLimit(int32 damage, CBattleEntity* PDefender) -> int32; /* LD DAMAGE LIMIT */
 
 void HandleIssekiganEnmityBonus(CBattleEntity* PDefender, CBattleEntity* PAttacker);
 auto HandleSevereDamage(CBattleEntity* PDefender, int32 damage, bool isPhysical) -> int32;

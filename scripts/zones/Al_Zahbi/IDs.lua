@@ -41,8 +41,8 @@ zones[xi.zone.AL_ZAHBI] =
         GAJAAD_CHOCHOROON_CAPTURED    = 8147, -- I hear that Chochoroon the appraiser has been taken by the beastmen... Oh my...! If he should be forced to talk, then they might come looking for me next time!
     },
     mob =
-        {
-        },
+    {
+    },
     npc =
     {
     },

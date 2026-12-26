@@ -34,14 +34,14 @@ zones[xi.zone.MORIMAR_BASALT_FIELDS] =
         HOMEPOINT_SET                 = 8191, -- Home point set!
     },
     mob =
-        {
-            REIVE_MOB_OFFSET = GetFirstID('Bedrock_Crag'),
-        },
+    {
+        REIVE_MOB_OFFSET = GetFirstID('Bedrock_Crag'),
+    },
     npc =
     {
         CASTOFF_POINT_OFFSET   = GetFirstID('Castoff_Point'),
         REIVE_COLLISION_OFFSET = GetFirstID('_7d0'),
-        SCALABLE_AREA_OFFSET   = GetFirstID('Scalable_Area_0'),
+        SCALABLE_AREA_OFFSET   = GetFirstID('Scalable_Area'),
     },
 }
 

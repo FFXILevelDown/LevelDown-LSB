@@ -57,7 +57,7 @@ auto unarmedH2H() -> CItemWeapon*;
 } // namespace xi::items
 
 #define MAX_ITEMID        32768
-#define MAX_DROPID        5000
+#define MAX_DROPID        65535 /* LD MAX DROPID 65535 */
 #define MAX_LOOTID        1300
 #define MAX_DROP_GROUP_ID 255
 

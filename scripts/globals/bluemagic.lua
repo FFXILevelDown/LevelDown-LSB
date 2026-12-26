@@ -897,7 +897,7 @@ xi.spells.blue.useMagicalSpell = function(caster, target, spell, params, action)
     local spellElement     = spell:getElement()
     local spellGroup       = spell:getSpellGroup()
     local skillType        = xi.skill.BLUE_MAGIC
-    local canMB            = params.hasBurstAffinity or params.hasAzureLore
+    local canMB            = params.hasBurstAffinity or caster:getMod(xi.mod.AZURE_LORE_CHAIN_BURST) > 0
     local skillchainCount  = canMB and xi.combat.magicBurst.getMagicBurstTier(target, spellElement) or 0
     local convergenceBonus = 1
     local bonusMacc        = caster:getJobPointLevel(xi.jp.BLU_MAGIC_ACC_BONUS)
@@ -976,7 +976,7 @@ xi.spells.blue.useDrainSpell = function(caster, target, spell, params, damageCap
     local spellElement    = spell:getElement()
     local spellGroup      = spell:getSpellGroup()
     local skillType       = xi.skill.BLUE_MAGIC
-    local canMB           = caster:hasStatusEffect(xi.effect.AZURE_LORE) or caster:hasStatusEffect(xi.effect.BURST_AFFINITY)
+    local canMB           = caster:getMod(xi.mod.AZURE_LORE_CHAIN_BURST) > 0 or caster:hasStatusEffect(xi.effect.BURST_AFFINITY)
     local skillchainCount = canMB and xi.combat.magicBurst.getMagicBurstTier(target, spellElement) or 0
     local bonusMacc       = caster:getJobPointLevel(xi.jp.BLU_MAGIC_ACC_BONUS)
 
@@ -1074,7 +1074,7 @@ xi.spells.blue.useBreathSpell = function(caster, target, spell, params, action)
     local spellElement     = spell:getElement() or 0
     local attackType       = params.attackType or xi.attackType.NONE
     local damageType       = params.damageType or xi.damageType.NONE
-    local canMB            = caster:hasStatusEffect(xi.effect.AZURE_LORE) or caster:hasStatusEffect(xi.effect.BURST_AFFINITY)
+    local canMB            = caster:getMod(xi.mod.AZURE_LORE_CHAIN_BURST) > 0 or caster:hasStatusEffect(xi.effect.BURST_AFFINITY)
     local skillchainCount  = canMB and xi.combat.magicBurst.getMagicBurstTier(target, spellElement) or 0
     local bonusMacc        = caster:getJobPointLevel(xi.jp.BLU_MAGIC_ACC_BONUS)
 
@@ -1285,7 +1285,7 @@ xi.spells.blue.useEnfeeblingSpell = function(caster, target, spell, params)
         return effect
     end
 
-    local canMB           = caster:hasStatusEffect(xi.effect.AZURE_LORE) or caster:hasStatusEffect(xi.effect.BURST_AFFINITY)
+    local canMB           = caster:getMod(xi.mod.AZURE_LORE_CHAIN_BURST) > 0 or caster:hasStatusEffect(xi.effect.BURST_AFFINITY)
     local skillchainCount = canMB and xi.combat.magicBurst.getMagicBurstTier(target, spellElement) or 0
     local maccParams =
     {

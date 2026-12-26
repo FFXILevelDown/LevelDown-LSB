@@ -25,6 +25,7 @@ zones[xi.zone.AHT_URHGAN_WHITEGATE] =
         FISHING_MESSAGE_OFFSET        = 906,   -- You can't fish here.
         MOG_LOCKER_OFFSET             = 1251,  -- Your Mog Locker lease is valid until <timestamp>, kupo.
         HOMEPOINT_SET                 = 1392,  -- Home point set!
+        TITLE_CHANGE_SONG             = 1422,  -- <title>, a hero of our time! The name of <player> throughout the world will chime.
         IMAGE_SUPPORT_ACTIVE          = 1431,  -- You have to wait a bit longer before asking for synthesis image support again.
         IMAGE_SUPPORT                 = 1433,  -- Your [fishing/woodworking/smithing/goldsmithing/clothcraft/leatherworking/bonecraft/alchemy/cooking] skills went up [a little/ever so slightly/ever so slightly].
         GATE_IS_FIRMLY_CLOSED         = 1450,  -- The gate is firmly closed...
@@ -102,8 +103,8 @@ zones[xi.zone.AHT_URHGAN_WHITEGATE] =
         COMMON_SENSE_SURVIVAL         = 14355, -- It appears that you have arrived at a new survival guide provided by the Adventurers' Mutual Aid Network. Common sense dictates that you should now be able to teleport here from similar tomes throughout the world.
     },
     mob =
-        {
-        },
+    {
+    },
     npc =
     {
         SANRAKU = GetFirstID('Sanraku'),

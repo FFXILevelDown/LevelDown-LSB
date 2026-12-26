@@ -19,8 +19,15 @@ zoneObject.onZoneIn = function(player, prevZone)
     then
         if prevZone == xi.zone.WINDURST_JEUNO_AIRSHIP then
             player:setPos(228.000, -3.000, 76.000, 160)
-            return { 10004, -1, bit.bor(xi.cutsceneFlag.UNKNOWN_1, xi.cutsceneFlag.NO_PCS) }
+            return { 10004, -1, bit.bor(xi.cutsceneFlag.RESET_CAMERA, xi.cutsceneFlag.NO_PCS) }
         end
+    end
+
+    -- Logged out on the docked airship. Move them off the berth.
+    -- Capture needed. Assumed the same as the Port Jeuno capture.
+    local zone = player:getZone()
+    if zone and zone:isPointInTriggerArea(416, player:getPos()) then
+        player:setPos(229.228, -2.523, 74.884, 159)
     end
 
     return xi.moghouse.onMoghouseZoneEvent(player, prevZone)
@@ -39,9 +46,9 @@ zoneObject.onTransportEvent = function(player, prevZoneId, transportName)
     player:startEvent(10002, {
         isHidden = true,
         flags    = bit.bor(
-            xi.cutsceneFlag.UNKNOWN_1,
-            xi.cutsceneFlag.UNKNOWN_3,
-            xi.cutsceneFlag.UNKNOWN_7
+            xi.cutsceneFlag.RESET_CAMERA,
+            xi.cutsceneFlag.SEND_POSITION,
+            xi.cutsceneFlag.NO_IDLE_WAIT
         ),
     })
 end

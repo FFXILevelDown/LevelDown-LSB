@@ -58,13 +58,13 @@ zones[xi.zone.HORLAIS_PEAK] =
         GIL_BONUS_REWARD              = 7993, -- You receive <number> gil as a bonus reward!
     },
     mob =
-        {
-            ARMSMASTER_DEKBUK       = GetFirstID('Armsmaster_Dekbuk'),
-            ATORI_TUTORI            = GetFirstID('Atori-Tutori_qm'),
-            DAROKBOK_OF_CLAN_REAPER = GetFirstID('Darokbok_of_Clan_Reaper'),
-            HELLTAIL_HARRY          = GetFirstID('Helltail_Harry'),
-            MAAT                    = GetFirstID('Maat_war'),
-        },
+    {
+        ARMSMASTER_DEKBUK       = GetFirstID('Armsmaster_Dekbuk'),
+        ATORI_TUTORI            = GetFirstID('Atori-Tutori_qm'),
+        DAROKBOK_OF_CLAN_REAPER = GetFirstID('Darokbok_of_Clan_Reaper'),
+        HELLTAIL_HARRY          = GetFirstID('Helltail_Harry'),
+        MAAT                    = GetFirstID('Maat_war'),
+    },
     npc =
     {
         TERMINAL_COFFERS = GetTableOfIDs('Terminal_Coffer'),

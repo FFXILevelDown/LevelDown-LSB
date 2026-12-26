@@ -31,7 +31,7 @@ zones[xi.zone.ULEGUERAND_RANGE] =
         UNITY_WANTED_BATTLE_INTERACT   = 8410, -- Those who have accepted % must pay # Unity accolades to participate. The content for this Wanted battle is #. [Ready to begin?/You do not have the appropriate object set, so your rewards will be limited.]
     },
     mob =
-        {
+    {
         BLACK_CONEY  = GetFirstID('Black_Coney'),
         BONNACON     = GetFirstID('Bonnacon'),
         FATHER_FROST = GetFirstID('Father_Frost'),
@@ -42,7 +42,7 @@ zones[xi.zone.ULEGUERAND_RANGE] =
         SNOW_MAIDEN  = GetFirstID('Snow_Maiden'),
         WHITE_CONEY  = GetFirstID('White_Coney'),
         VOIDWATCH   = GetTableOfIDs('Isarukitsck'),
-        },
+    },
     npc =
     {
         RABBIT_FOOTPRINT = GetFirstID('Rabbit_Footprint'),

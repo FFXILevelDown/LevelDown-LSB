@@ -96,8 +96,8 @@ zones[xi.zone.BASTOK_MINES] =
         LINK_CONCIERGE_LS_TAKEN        = 17027, -- Another member of that linkshell currently has an active registration. Please wait until that registration expires and try again.
     },
     mob =
-        {
-        },
+    {
+    },
     npc =
     {
         HALLOWEEN_SKINS =

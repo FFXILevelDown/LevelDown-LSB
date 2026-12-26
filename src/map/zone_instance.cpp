@@ -28,6 +28,21 @@
 #include "utils/charutils.h"
 #include "utils/zoneutils.h"
 
+/* LD ERASE OUTSIDE COROUTINE */
+namespace
+{
+
+// MSVC computes the wrong hash when FlatHashMap::erase is inlined into a coroutine, which corrupts the list.
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void eraseOutsideCoroutine(FlatHashMap<uint32, CInstance*>& list, const uint32 runId)
+{
+    list.erase(runId);
+}
+
+} // namespace
+
 CZoneInstance::CZoneInstance(Scheduler& scheduler, MapConfig config, const xi::ZoneId ZoneID, const xi::Region RegionID, const xi::Continent ContinentID, const uint8 levelRestriction, const std::optional<xi::data::ZoneSettings>& settings)
 : CZone(scheduler, config, ZoneID, RegionID, ContinentID, levelRestriction, settings)
 {
@@ -158,13 +173,13 @@ void CZoneInstance::TransportDepart(uint16 boundary, xi::ZoneId prevZoneId, std:
     }
 }
 
-void CZoneInstance::DisembarkAll()
+void CZoneInstance::DisembarkAll(const std::string_view transport)
 {
     TracyZoneScoped;
 
     for (const auto& PInstance : m_InstanceList)
     {
-        PInstance->DisembarkAll();
+        PInstance->DisembarkAll(transport);
     }
 }
 
@@ -435,7 +450,7 @@ auto CZoneInstance::ZoneServer(timer::time_point tick) -> Task<void>
     {
         ShowDebug("[CZoneInstance] ZoneServer cleaned up Instance %s", PInstance->GetName());
 
-        instancesByRun_.erase(PInstance->runId());
+        eraseOutsideCoroutine(instancesByRun_, PInstance->runId());
 
         m_InstanceList.erase(
             std::ranges::find_if(

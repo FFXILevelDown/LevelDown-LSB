@@ -33,6 +33,9 @@ SpatialGrid::SpatialGrid(const float cellSize)
 
 auto SpatialGrid::clear() -> void
 {
+    /* LD SPATIALGRID MUTEX CPP */
+    const std::lock_guard<std::mutex> ldLock(mutex_);
+
     // Keep buckets allocated; just empty them so steady-state rebuilds avoid the allocator.
     for (auto& bucket : cells_ | std::views::values)
     {
@@ -67,6 +70,8 @@ auto SpatialGrid::add(CBaseEntity* entity) -> void
         return;
     }
 
+    const std::lock_guard<std::mutex> ldLock(mutex_);
+
     const auto key = cellKeyFor(entity->loc.p);
     cells_[key].push_back(entity);
     entityCells_[entity] = key;
@@ -79,6 +84,8 @@ auto SpatialGrid::update(CBaseEntity* entity) -> void
     {
         return;
     }
+
+    const std::lock_guard<std::mutex> ldLock(mutex_);
 
     const auto newKey = cellKeyFor(entity->loc.p);
     const auto it     = entityCells_.find(entity);
@@ -109,6 +116,8 @@ auto SpatialGrid::remove(CBaseEntity* entity) -> void
         return;
     }
 
+    const std::lock_guard<std::mutex> ldLock(mutex_);
+
     const auto it = entityCells_.find(entity);
     if (it == entityCells_.end())
     {
@@ -122,11 +131,13 @@ auto SpatialGrid::remove(CBaseEntity* entity) -> void
 
 auto SpatialGrid::size() const -> std::size_t
 {
+    const std::lock_guard<std::mutex> ldLock(mutex_);
     return size_;
 }
 
 auto SpatialGrid::cellCount() const -> std::size_t
 {
+    const std::lock_guard<std::mutex> ldLock(mutex_);
     return cells_.size();
 }
 

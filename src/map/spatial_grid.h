@@ -26,6 +26,7 @@
 #include <common/types/flat_hash_map.h>
 
 #include <cmath>
+#include <mutex>
 #include <vector>
 
 class CBaseEntity;
@@ -69,6 +70,11 @@ private:
 
     auto removeFromCell(CBaseEntity* entity, CellKey key) -> void;
 
+    /* LD SPATIALGRID MUTEX */
+    // Guards cells_/entityCells_ against concurrent mutation (e.g. a position-packet handler
+    // calling update() on a different thread than the zone's own tick). Never held while
+    // invoking a forEachInRange() callback - see the snapshot-then-call split below.
+    mutable std::mutex                 mutex_;
     float                              cellSize_;
     FlatHashMap<CellKey, Bucket>       cells_;
     FlatHashMap<CBaseEntity*, CellKey> entityCells_; // where each entity is currently filed
@@ -82,22 +88,38 @@ private:
 template <typename Func>
 auto SpatialGrid::forEachInRange(const position_t& center, const float radius, Func&& fn) const -> void
 {
+    /* LD SPATIALGRID REENTRANCY SNAPSHOT */
+    // fn() may reentrantly call add()/update()/remove() on this same grid (e.g. a position or
+    // despawn hook fired from a packet callback), which would reallocate cells_/entityCells_
+    // mid-iteration and corrupt them. Snapshot the candidates first so fn() never runs while
+    // we hold a live iterator/reference into cells_.
     const auto span = static_cast<int32>(std::ceil(radius / cellSize_));
     const auto ccx  = cellCoord(center.x);
     const auto ccz  = cellCoord(center.z);
 
-    for (int32 dx = -span; dx <= span; ++dx)
+    std::vector<CBaseEntity*> ldSnapshot;
+
     {
-        for (int32 dz = -span; dz <= span; ++dz)
+        const std::lock_guard<std::mutex> ldLock(mutex_);
+
+        for (int32 dx = -span; dx <= span; ++dx)
         {
-            if (const auto it = cells_.find(packKey(ccx + dx, ccz + dz)); it != cells_.end())
+            for (int32 dz = -span; dz <= span; ++dz)
             {
-                for (const auto entity : it->second)
+                if (const auto it = cells_.find(packKey(ccx + dx, ccz + dz)); it != cells_.end())
                 {
-                    fn(entity);
+                    for (const auto entity : it->second)
+                    {
+                        ldSnapshot.push_back(entity);
+                    }
                 }
             }
         }
+    }
+
+    for (const auto entity : ldSnapshot)
+    {
+        fn(entity);
     }
 }
 

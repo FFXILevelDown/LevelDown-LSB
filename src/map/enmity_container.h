@@ -79,4 +79,7 @@ private:
     EnmityList_t m_EnmityList;
     bool         m_tameable{ true };
     CMobEntity*  m_EnmityHolder; // usually a monster
+
+public:
+    int32 m_ldReentrancyDepth{ 0 }; // LD ENMITY REENTRANCY GUARD: diagnostic, temporary
 };

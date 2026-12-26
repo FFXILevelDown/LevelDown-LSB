@@ -89,6 +89,24 @@ constexpr auto CHARACTER_SYNC_PARTY_SIGNIFICANCE      = 100000U;
 constexpr auto CHARACTER_SYNC_ALLI_SIGNIFICANCE       = 10000U;
 constexpr auto INTERMEDIATE_CONTAINER_RESERVE_SIZE    = 16U;
 
+/* LD ERASE OUTSIDE COROUTINE */
+// MSVC computes the wrong hash when FlatHashMap::erase is inlined into a coroutine, which corrupts the list.
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void eraseOutsideCoroutine(EntityList_t& list, const EntityList_t::iterator itr)
+{
+    list.erase(itr);
+}
+
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void eraseOutsideCoroutine(SpawnIDList_t& list, const uint32 id)
+{
+    list.erase(id);
+}
+
 inline auto isWithinVerticalDistance(CBaseEntity* source, CBaseEntity* target) -> bool
 {
     const float verticalDistance = target->loc.p.y - source->loc.p.y - VERTICAL_RENDER_DISTANCE_OFFSET;
@@ -465,25 +483,37 @@ void CZoneEntities::TransportDepart(const uint16 boundary, const xi::ZoneId prev
     {
         if (PCurrentChar->isInTriggerArea(boundary))
         {
+            // Forget the last leg they rode. The new one is saved when they zone aboard.
+            if (PCurrentChar->getCharVar("[transport]departure") != 0)
+            {
+                PCurrentChar->setCharVar("[transport]departure", 0);
+            }
+
             sendTransportEvent(PCurrentChar, prevZoneId, transport);
         }
     }
 }
 
-void CZoneEntities::DisembarkAll()
+void CZoneEntities::DisembarkAll(const std::string_view transport)
 {
     TracyZoneScoped;
 
     FOR_EACH_PAIR_CAST_SECOND(CCharEntity*, PCurrentChar, m_charList)
     {
         // This runs every tick until the zone is empty.
-        // Anyone already watching the event is on their way out, and restarting it would mean they never land.
-        if (PCurrentChar->isNpcLocked())
+        // Anyone watching the event or waiting to zone is on their way out, and restarting it would mean they never land.
+        if (PCurrentChar->isNpcLocked() || PCurrentChar->requestedZoneChange)
         {
             continue;
         }
 
-        sendTransportEvent(PCurrentChar, m_zone->GetID(), "");
+        // Wait until a player who logged in aboard has loaded. Retail waits three seconds.
+        if (!PCurrentChar->PSession->canZoneOut())
+        {
+            continue;
+        }
+
+        sendTransportEvent(PCurrentChar, m_zone->GetID(), transport);
     }
 }
 
@@ -546,9 +576,7 @@ void CZoneEntities::DecreaseZoneCounter(CCharEntity* PChar)
     // Remove pets
     if (PChar->PPet != nullptr)
     {
-        auto* PPet = static_cast<CPetEntity*>(PChar->PPet);
-
-        charutils::BuildingCharPetAbilityTable(PChar, PPet, 0); // blank the pet commands
+        charutils::BuildingCharPetAbilityTable(PChar, nullptr);
 
         if (PChar->PPet->isCharmed)
         {
@@ -557,7 +585,7 @@ void CZoneEntities::DecreaseZoneCounter(CCharEntity* PChar)
         else
         {
             PChar->PPet->status = xi::Status::Disappear;
-            if (static_cast<CPetEntity*>(PChar->PPet)->getPetType() == PET_TYPE::AVATAR)
+            if (static_cast<CPetEntity*>(PChar->PPet)->getPetType() == xi::PetType::Avatar)
             {
                 PChar->setModifier(xi::Mod::AVATAR_PERPETUATION, 0);
             }
@@ -1838,10 +1866,7 @@ auto CZoneEntities::mobTick(CMobEntity* PMob, timer::time_point tick) -> Task<vo
                 PChar->PClaimedMob = nullptr;
             }
 
-            if (PChar->SpawnMOBList.contains(PMob->id))
-            {
-                PChar->SpawnMOBList.erase(PMob->id);
-            }
+            eraseOutsideCoroutine(PChar->SpawnMOBList, PMob->id);
         }
 
         m_mobsToDelete.emplace_back(PMob);
@@ -1907,10 +1932,7 @@ auto CZoneEntities::npcTick(CNpcEntity* PNpc, timer::time_point tick) -> Task<vo
     {
         FOR_EACH_PAIR_CAST_SECOND(CCharEntity*, PChar, m_charList)
         {
-            if (PChar->SpawnNPCList.contains(PNpc->id))
-            {
-                PChar->SpawnNPCList.erase(PNpc->id);
-            }
+            eraseOutsideCoroutine(PChar->SpawnNPCList, PNpc->id);
         }
 
         m_npcsToDelete.emplace_back(PNpc);
@@ -1942,10 +1964,7 @@ auto CZoneEntities::petTick(CPetEntity* PPet, timer::time_point tick) -> Task<vo
 
         FOR_EACH_PAIR_CAST_SECOND(CCharEntity*, PChar, m_charList)
         {
-            if (PChar->SpawnPETList.contains(PPet->id))
-            {
-                PChar->SpawnPETList.erase(PPet->id);
-            }
+            eraseOutsideCoroutine(PChar->SpawnPETList, PPet->id);
         }
 
         m_petsToDelete.emplace_back(PPet);
@@ -1991,10 +2010,7 @@ auto CZoneEntities::trustTick(CTrustEntity* PTrust, timer::time_point tick) -> T
 
         FOR_EACH_PAIR_CAST_SECOND(CCharEntity*, PChar, m_charList)
         {
-            if (PChar->SpawnTRUSTList.contains(PTrust->id))
-            {
-                PChar->SpawnTRUSTList.erase(PTrust->id);
-            }
+            eraseOutsideCoroutine(PChar->SpawnTRUSTList, PTrust->id);
         }
 
         m_trustsToDelete.emplace_back(PTrust);
@@ -2212,7 +2228,7 @@ auto CZoneEntities::ZoneServer(timer::time_point tick) -> Task<void>
         {
             forgetEventTarget(PMob);
             onEntityDespawned(itr->second);
-            m_mobList.erase(itr);
+            eraseOutsideCoroutine(m_mobList, itr);
             m_dynamicTargIdsToDelete.emplace_back(PMob->targid, timer::now());
             destroy(PMob);
         }
@@ -2224,7 +2240,7 @@ auto CZoneEntities::ZoneServer(timer::time_point tick) -> Task<void>
         {
             forgetEventTarget(PNpc);
             onEntityDespawned(itr->second);
-            m_npcList.erase(itr);
+            eraseOutsideCoroutine(m_npcList, itr);
             m_dynamicTargIdsToDelete.emplace_back(PNpc->targid, timer::now());
             destroy(PNpc);
         }
@@ -2235,7 +2251,7 @@ auto CZoneEntities::ZoneServer(timer::time_point tick) -> Task<void>
         if (auto itr = m_petList.find(PPet->targid); itr != m_petList.end())
         {
             onEntityDespawned(itr->second);
-            m_petList.erase(itr);
+            eraseOutsideCoroutine(m_petList, itr);
             m_dynamicTargIdsToDelete.emplace_back(PPet->targid, timer::now());
             destroy(PPet);
         }
@@ -2246,7 +2262,7 @@ auto CZoneEntities::ZoneServer(timer::time_point tick) -> Task<void>
         if (auto itr = m_trustList.find(PTrust->targid); itr != m_trustList.end())
         {
             onEntityDespawned(itr->second);
-            m_trustList.erase(itr);
+            eraseOutsideCoroutine(m_trustList, itr);
             m_dynamicTargIdsToDelete.emplace_back(PTrust->targid, timer::now());
             destroy(PTrust);
         }

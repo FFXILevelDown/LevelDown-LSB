@@ -18,13 +18,13 @@ zones[xi.zone.DHO_GATES] =
         SHARP_THORNS_PROTRUDE         = 7700, -- Sharp thorns protrude from the surface.
     },
     mob =
-        {
-            REIVE_MOB_OFFSET = GetFirstID('Knotted_Root'),
-        },
+    {
+        REIVE_MOB_OFFSET = GetFirstID('Knotted_Root'),
+    },
     npc =
     {
         REIVE_COLLISION_OFFSET = GetFirstID('_7k0'),
-        SCALABLE_AREA_OFFSET   = GetFirstID('Scalable_Area_0'),
+        SCALABLE_AREA_OFFSET   = GetFirstID('Scalable_Area'),
     },
 }
 

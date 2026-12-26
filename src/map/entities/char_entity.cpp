@@ -225,7 +225,7 @@ CCharEntity::CCharEntity()
     retriggerLatents = false;
 
     resetPetZoningInfo();
-    petZoningInfo.petID = 0;
+    petZoningInfo.petID = {};
 
     m_SaveTime    = timer::time_point::min();
     m_reloadParty = false;
@@ -602,6 +602,11 @@ auto CCharEntity::isFishing() const -> bool
            animation == xi::Animation::NewFishingStart;
 }
 
+auto CCharEntity::isJailed() const -> bool
+{
+    return m_GMlevel == 0 && getZone() == xi::ZoneId::MordionGaol;
+}
+
 void CCharEntity::setPetZoningInfo()
 {
     if (PPet == nullptr || PPet->objtype != TYPE_PET)
@@ -618,7 +623,7 @@ void CCharEntity::setPetZoningInfo()
 
     switch (PPetEntity->getPetType())
     {
-        case PET_TYPE::JUG_PET:
+        case xi::PetType::JugPet:
             if (!settings::get<bool>("map.KEEP_JUGPET_THROUGH_ZONING"))
             {
                 break;
@@ -626,15 +631,15 @@ void CCharEntity::setPetZoningInfo()
             petZoningInfo.jugSpawnTime = PPetEntity->getJugSpawnTime();
             petZoningInfo.jugDuration  = PPetEntity->getJugDuration();
             [[fallthrough]];
-        case PET_TYPE::AVATAR:
-            if (PPetEntity->petID() == PETID_ALEXANDER || PPetEntity->petID() == PETID_ODIN || PPetEntity->petID() == PETID_ATOMOS)
+        case xi::PetType::Avatar:
+            if (PPetEntity->isTemporaryAvatar())
             {
                 // Alexander, Odin and Atomos cannot persist through zoning.
                 break;
             }
             [[fallthrough]];
-        case PET_TYPE::AUTOMATON:
-        case PET_TYPE::WYVERN:
+        case xi::PetType::Automaton:
+        case xi::PetType::Wyvern:
             petZoningInfo.petLevel = PPetEntity->getSpawnLevel();
             petZoningInfo.petHP    = PPet->health.hp;
             petZoningInfo.petTP    = PPet->health.tp;
@@ -656,15 +661,15 @@ void CCharEntity::resetPetZoningInfo()
     petZoningInfo.petTP        = 0;
     petZoningInfo.petMP        = 0;
     petZoningInfo.respawnPet   = false;
-    petZoningInfo.petType      = PET_TYPE::AVATAR;
+    petZoningInfo.petType      = xi::PetType::Avatar;
     petZoningInfo.jugSpawnTime = timer::time_point{};
     petZoningInfo.jugDuration  = 0s;
 }
 
 auto CCharEntity::shouldPetPersistThroughZoning() const -> bool
 {
-    PET_TYPE petType{};
-    auto     PPetEntity = dynamic_cast<CPetEntity*>(PPet);
+    xi::PetType petType{};
+    auto        PPetEntity = dynamic_cast<CPetEntity*>(PPet);
 
     if (PPetEntity == nullptr && !petZoningInfo.respawnPet)
     {
@@ -680,10 +685,10 @@ auto CCharEntity::shouldPetPersistThroughZoning() const -> bool
         petType = petZoningInfo.petType;
     }
 
-    return petType == PET_TYPE::WYVERN ||
-           petType == PET_TYPE::AVATAR ||
-           petType == PET_TYPE::AUTOMATON ||
-           (petType == PET_TYPE::JUG_PET && settings::get<bool>("map.KEEP_JUGPET_THROUGH_ZONING"));
+    return petType == xi::PetType::Wyvern ||
+           petType == xi::PetType::Avatar ||
+           petType == xi::PetType::Automaton ||
+           (petType == xi::PetType::JugPet && settings::get<bool>("map.KEEP_JUGPET_THROUGH_ZONING"));
 }
 
 void CCharEntity::setAutomatonFrame(const xi::AutomatonFrame frame)
@@ -1549,7 +1554,7 @@ void CCharEntity::OnCastFinished(CMagicState& state, action_t& action)
             if (actionResult.param > 0 &&
                 PSpell->dealsDamage() &&
                 PSpell->getSpellGroup() == xi::SpellGroup::Blue &&
-                (StatusEffectContainer->HasStatusEffect(xi::StatusEffect::ChainAffinity) || StatusEffectContainer->HasStatusEffect(xi::StatusEffect::AzureLore)) &&
+                (StatusEffectContainer->HasStatusEffect(xi::StatusEffect::ChainAffinity) || getMod(xi::Mod::AZURE_LORE_CHAIN_BURST) > 0) &&
                 static_cast<CBlueSpell*>(PSpell)->getPrimarySkillchain() != 0)
             {
                 auto*      PBlueSpell = static_cast<CBlueSpell*>(PSpell);
@@ -1751,6 +1756,18 @@ void CCharEntity::OnWeaponSkillFinished(CWeaponSkillState& state, action_t& acti
     int16 tp = state.GetSpentTP();
     tp       = battleutils::CalculateWeaponSkillTP(this, PWeaponSkill, tp);
 
+    /* LD AEONIC SKILLCHAIN */
+    const auto aeonicLevel    = battleutils::GetAeonicAftermathLevel(this);
+    const auto aeonicProperty = [&]
+    {
+        if (aeonicLevel == 0)
+        {
+            return xi::SkillchainType::None;
+        }
+
+        return battleutils::GetAeonicSkillchainProperty(PWeaponSkill->getID());
+    }();
+
     PLatentEffectContainer->CheckLatentsTP();
     PLatentEffectContainer->CheckLatentsWS(true);
 
@@ -1826,11 +1843,26 @@ void CCharEntity::OnWeaponSkillFinished(CWeaponSkillState& state, action_t& acti
                     {
                         // NOTE: GetSkillChainEffect is INSIDE this if statement because it
                         //  ALTERS the state of the resonance, which misses and non-elemental skills should NOT do.
-                        const auto effect = battleutils::GetSkillChainEffect(
-                            PBattleTarget,
-                            PWeaponSkill->getPrimarySkillchain(),
-                            PWeaponSkill->getSecondarySkillchain(),
-                            PWeaponSkill->getTertiarySkillchain());
+                        const auto effect = [&]
+                        {
+                            // LD AEONIC SKILLCHAIN: the level 3 property comes first, no Aeonic weapon skill has a tertiary
+                            if (aeonicProperty != xi::SkillchainType::None)
+                            {
+                                return battleutils::GetSkillChainEffect(
+                                    PBattleTarget,
+                                    std::to_underlying(aeonicProperty),
+                                    PWeaponSkill->getPrimarySkillchain(),
+                                    PWeaponSkill->getSecondarySkillchain(),
+                                    aeonicLevel);
+                            }
+
+                            return battleutils::GetSkillChainEffect(
+                                PBattleTarget,
+                                PWeaponSkill->getPrimarySkillchain(),
+                                PWeaponSkill->getSecondarySkillchain(),
+                                PWeaponSkill->getTertiarySkillchain(),
+                                aeonicLevel);
+                        }();
                         if (effect != ActionProcSkillChain::None)
                         {
                             actionResult.recordSkillchain(effect, battleutils::TakeSkillchainDamage(this, PBattleTarget, damage, taChar));
@@ -1914,11 +1946,11 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
         // TODO: this is DIFFERENT than gear reduction mod which is a static reduction for the entire ability!
         auto recastReduction = 0s;
 
-        if (PAbility->getMeritModID() > 0 && !(PAbility->getAddType() & ADDTYPE_MERIT))
+        if (PAbility->getMeritModID() > 0 && !PAbility->hasAddType(xi::AbilityAddType::Merit))
         {
             recastReduction = std::chrono::seconds(PMeritPoints->GetMeritValue(static_cast<xi::Merit>(PAbility->getMeritModID()), this));
 
-            if (PAbility->getID() == ABILITY_THIRD_EYE && StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Seigan))
+            if (PAbility->getID() == xi::JobAbility::ThirdEye && StatusEffectContainer->HasStatusEffect(xi::StatusEffect::Seigan))
             {
                 recastReduction = recastReduction / 2;
             }
@@ -1929,7 +1961,7 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
 
         timer::duration bloodPactRecast = 0s;
 
-        if (charge && PAbility->getID() != ABILITY_SIC)
+        if (charge && PAbility->getID() != xi::JobAbility::Sic)
         {
             auto chargesUsed = timer::count_seconds(PAbility->getRecastTime()); // charge cost is stored in the recast...
 
@@ -1952,7 +1984,7 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
             action.recast = PAbility->getRecastTime() - recastReduction;
         }
 
-        if (PAbility->getID() == ABILITY_LIGHT_ARTS || PAbility->getID() == ABILITY_DARK_ARTS || PAbility->getRecastId() == xi::Recast::Stratagem)
+        if (PAbility->getID() == xi::JobAbility::LightArts || PAbility->getID() == xi::JobAbility::DarkArts || PAbility->getRecastId() == xi::Recast::Stratagem)
         {
             if (this->StatusEffectContainer->HasStatusEffect(xi::StatusEffect::TabulaRasa))
             {
@@ -2002,11 +2034,11 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
         }
 
         // remove invisible if aggressive
-        if (PAbility->getID() != ABILITY_TAME && PAbility->getID() != ABILITY_FIGHT && PAbility->getID() != ABILITY_DEPLOY && PAbility->getID() != ABILITY_GAUGE)
+        if (PAbility->getID() != xi::JobAbility::Tame && PAbility->getID() != xi::JobAbility::Fight && PAbility->getID() != xi::JobAbility::Deploy && PAbility->getID() != xi::JobAbility::Gauge)
         {
             if ((PAbility->getValidTarget() & xi::TargetType::Enemy) != xi::TargetType::None)
             {
-                if (PAbility->getID() == ABILITY_ASSAULT)
+                if (PAbility->getID() == xi::JobAbility::Assault)
                 {
                     charutils::RemoveInvisible(this);
                 }
@@ -2017,7 +2049,7 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
                 }
                 StatusEffectContainer->DelStatusEffect(xi::StatusEffect::Illusion);
             }
-            else if (PAbility->getID() != ABILITY_TRICK_ATTACK)
+            else if (PAbility->getID() != xi::JobAbility::TrickAttack)
             {
                 // remove invisible only
                 charutils::RemoveInvisible(this);
@@ -2025,7 +2057,7 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
             }
         }
 
-        if (PAbility->getID() == ABILITY_REWARD)
+        if (PAbility->getID() == xi::JobAbility::Reward)
         {
             CItem* PItem = getEquip(SLOT_HEAD);
             if (PItem && (PItem->getID() == 15157 || PItem->getID() == 15158 || PItem->getID() == 16104 || PItem->getID() == 16105))
@@ -2035,14 +2067,14 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
                 action.recast -= 10s; // remove 10 seconds
             }
         }
-        else if (PAbility->getID() == ABILITY_READY || PAbility->getID() == ABILITY_SIC)
+        else if (PAbility->getID() == xi::JobAbility::Ready || PAbility->getID() == xi::JobAbility::Sic)
         {
             action.recast = std::max<timer::duration>(0s, action.recast - std::chrono::seconds(getMod(xi::Mod::SIC_READY_RECAST)));
         }
 
         action.actorId    = this->id;
         action.actiontype = PAbility->getActionType();
-        action.actionid   = PAbility->getID();
+        action.actionid   = std::to_underlying(PAbility->getID());
 
         // Calculate ability AoE type and radius via Lua
         const auto  aoeResult = luautils::callGlobal<sol::table>("xi.combat.abilityAoE.calculateTypeAndRadius", this, PAbility);
@@ -2053,14 +2085,14 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
         if (PAbility->isPetAbility())
         {
             CPetEntity* PPetEntity = dynamic_cast<CPetEntity*>(PPet);
-            CPetSkill*  PPetSkill  = battleutils::GetPetSkill(PAbility->getID());
+            CPetSkill*  PPetSkill  = battleutils::GetPetSkill(std::to_underlying(PAbility->getID()));
 
             // is a real pet (charmed pets won't return a valid PPetEntity)
-            // and has pet ability in the pet_skills sql table
+            // and has a pet skill in data/pets.yaml
             if (PPetEntity && PPetSkill) // don't display msg and notify pet
             {
                 // For jug pet abilities, the JobAbility FINISH packet targets the player, not the pet
-                action_target_t& actionTarget = action.addTarget((PPetEntity->getPetType() == PET_TYPE::JUG_PET) ? this->id : PTarget->id);
+                action_target_t& actionTarget = action.addTarget((PPetEntity->getPetType() == xi::PetType::JugPet) ? this->id : PTarget->id);
                 action_result_t& actionResult = actionTarget.addResult();
                 actionResult.animation        = ActionAnimation::PetSkillStart;
                 actionResult.resolution       = ActionResolution::Hit;
@@ -2068,7 +2100,7 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
                 auto PPetTarget = PTarget->entityId();
 
                 // set primary target for jug ready abilities (JA targets the player, but the pet acts like a mob and makes its own decision on the skill target)
-                if (PPetEntity->getPetType() == PET_TYPE::JUG_PET)
+                if (PPetEntity->getPetType() == xi::PetType::JugPet)
                 {
                     if ((PPetSkill->getValidTargets() & xi::TargetType::Enemy) != xi::TargetType::None)
                     {
@@ -2133,7 +2165,7 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
             xi::MsgBasic prevMsg          = actionResult.messageID;
 
             // Check for special situations from Steal (The Tenshodo Showdown quest)
-            if (PAbility->getID() == ABILITY_STEAL)
+            if (PAbility->getID() == xi::JobAbility::Steal)
             {
                 // Force a specific result to be stolen based on the mob LUA
                 actionResult.param = luautils::OnSteal(this, PTarget, PAbility, &action);
@@ -2294,7 +2326,7 @@ void CCharEntity::OnRaise()
 
         action_t action{
             .actorId    = id,
-            .actiontype = ActionCategory::MagicFinish,
+            .actiontype = xi::ActionCategory::MagicFinish,
         };
 
         auto& actionTarget = action.addTarget(id);
@@ -2352,7 +2384,7 @@ void CCharEntity::OnRaise()
         // If Arise was used then apply a reraise 3 effect on the target
         if (m_hasArise)
         {
-            StatusEffectContainer->AddStatusEffect(xi::StatusEffect::Reraise, static_cast<uint16>(xi::StatusEffect::Reraise), 3, 0s, 1h);
+            StatusEffectContainer->AddStatusEffect(xi::StatusEffect::Reraise, static_cast<uint16>(xi::StatusEffect::Reraise), 3, 0s, 1h, 0, 0, 0, 0, xi::StatusEffectFlag::OnLevelSync);
         }
 
         m_hasArise = false;
@@ -2394,7 +2426,7 @@ auto CCharEntity::OnItemFinish(CItemState& state, action_t& action) -> bool
     }
 
     action.actorId    = this->id;
-    action.actiontype = ActionCategory::ItemFinish;
+    action.actiontype = xi::ActionCategory::ItemFinish;
     action.actionid   = PItem->getID();
 
     auto processAction = [&](CBaseEntity* PTargetFound) -> void

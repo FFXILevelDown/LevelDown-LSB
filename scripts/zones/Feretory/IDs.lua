@@ -35,8 +35,8 @@ zones[xi.zone.FERETORY] =
         MAY_POSSESS_NEW_SPECIES       = 7397, -- You may now possess a new species!
     },
     mob =
-        {
-        },
+    {
+    },
     npc =
     {
     },

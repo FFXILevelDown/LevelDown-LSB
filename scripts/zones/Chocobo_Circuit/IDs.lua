@@ -36,8 +36,8 @@ zones[xi.zone.CHOCOBO_CIRCUIT] =
         RACE_NAME_OFFSET              = 9515, -- ★CS Event Race (No. <number>)
     },
     mob =
-        {
-        },
+    {
+    },
     npc =
     {
         COUNTER_OFFSET = GetFirstID('Laujaquetemps'),

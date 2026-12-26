@@ -2113,7 +2113,7 @@ function CBaseEntity:setGil(amount)
 end
 
 ---@param gil integer
----@return nil
+---@return boolean
 function CBaseEntity:delGil(gil)
 end
 
@@ -3472,12 +3472,12 @@ end
 function CBaseEntity:handleSevereDamage(damage, isPhysical)
 end
 
----@param arg0 integer? Optional Pet ID
+---@param arg0 xi.petId?
 ---@return nil
 function CBaseEntity:spawnPet(arg0)
 end
 
----@param petId integer
+---@param petId xi.petId
 ---@return nil
 function CBaseEntity:setPetStats(petId)
 end
@@ -3498,6 +3498,11 @@ end
 ---@nodiscard
 ---@return integer
 function CBaseEntity:getTrustID()
+end
+
+---@nodiscard
+---@return integer?
+function CBaseEntity:getTrustMessagePage()
 end
 
 ---@param messageId integer
@@ -3589,11 +3594,10 @@ end
 function CBaseEntity:getPetName()
 end
 
----@param pType integer
----@param value integer
----@param arg2 integer?
+---@param petType xi.petType
+---@param nameId integer
 ---@return nil
-function CBaseEntity:setPetName(pType, value, arg2)
+function CBaseEntity:setPetName(petType, nameId)
 end
 
 ---@param chocobo { color: xi.chocoboRaising.color?, largeBeak: boolean?, fullTail: boolean?, largeTalons: boolean?, speed: integer?, minutes: integer?, ability1: integer?, ability2: integer?, strength: integer?, endurance: integer?, discernment: integer?, receptivity: integer?, weather: integer?, silksSpeedBonus: integer? }
@@ -3921,9 +3925,9 @@ end
 function CBaseEntity:setRespawnTime(seconds)
 end
 
----@param groupID integer
----@return nil
-function CBaseEntity:instantiateMob(groupID)
+---@nodiscard
+---@return table
+function CBaseEntity:getSpawnSlotMobs()
 end
 
 ---@nodiscard
@@ -4005,7 +4009,7 @@ function CBaseEntity:setDamage(damage, slot)
 end
 
 ---@nodiscard
----@return integer
+---@return xi.mobSpellList
 function CBaseEntity:getSpellListId()
 end
 
@@ -4014,7 +4018,7 @@ end
 function CBaseEntity:hasSpellList()
 end
 
----@param spellListId integer
+---@param spellListId xi.mobSpellList
 ---@return nil
 function CBaseEntity:setSpellList(spellListId)
 end
@@ -4044,7 +4048,7 @@ end
 function CBaseEntity:setMobAbilityEnabled(state)
 end
 
----@param listId integer
+---@param listId xi.mobSkillList
 ---@return nil
 function CBaseEntity:setMobSkillAttack(listId)
 end

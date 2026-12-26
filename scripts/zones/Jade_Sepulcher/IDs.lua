@@ -43,7 +43,7 @@ zones[xi.zone.JADE_SEPULCHER] =
         YOUR_LEVEL_LIMIT_IS_NOW_75    = 7765, -- Your level limit is now 75.
     },
     mob =
-        {
+    {
         LANCELORD_GAHEEL_JA  = GetFirstID('Lancelord_Gaheel_Ja'),
         RAUBAHN              = GetFirstID('Raubahn'),
         SHADOWHAND_KAJEEL_JA = GetFirstID('Shadowhand_Kajeel_Ja'),
@@ -53,7 +53,7 @@ zones[xi.zone.JADE_SEPULCHER] =
         MAMOOL_JA_ISANGOMA_HTBF    = GetFirstID('Mamool_Isangoma_HTBF'),
         MAMOOL_JA_PROFLIGATE_HTBF  = GetFirstID('Mamool_Profligate_HTBF'),
         MAMOOL_JA_POLEMICIST_HTBF  = GetFirstID('Mamool_Polemicist_HTBF'),
-        },
+    },
     npc =
     {
     },

@@ -28,7 +28,8 @@ zones[xi.zone.MAMOOK] =
         LOGGING_IS_POSSIBLE_HERE      = 7555, -- Logging is possible here if you have <item>.
         PARTY_MEMBERS_HAVE_FALLEN     = 7912, -- All party members have fallen in battle. Now leaving the battlefield.
         THE_PARTY_WILL_BE_REMOVED     = 7919, -- If all party members' HP are still zero after # minute[/s], the party will be removed from the battlefield.
-        NOTHING_OUT_OF_ORDINARY       = 7045, -- Nothing out of the ordinary happens.
+        NOTHING_OUT_OF_ORDINARY       = 8035, -- There is nothing out of the ordinary here.
+        YOU_SEE_SOMETHING_SHINY       = 8036, -- You see something shiny on the ground...
         IMPENDING_BATTLE              = 8080, -- You feel the rush of impending battle!
         PECULIAR_SENSATION            = 8138, -- <player> is overcome by a peculiar sensation.
         KEYHOLE_THREE_COLORS          = 8144, -- There is a giant keyhole in the gate here. You can see smearings of black, silver, brown, and other colors around the keyhole.
@@ -39,21 +40,22 @@ zones[xi.zone.MAMOOK] =
         COMMON_SENSE_SURVIVAL         = 9580, -- It appears that you have arrived at a new survival guide provided by the Adventurers' Mutual Aid Network. Common sense dictates that you should now be able to teleport here from similar tomes throughout the world.
     },
     mob =
-        {
-            ZIZZY_ZILLAH         = GetFirstID('Zizzy_Zillah'),
-            FIREDANCE_MAGMAAL_JA = GetFirstID('Firedance_Magmaal_Ja'),
-            GULOOL_JA_JA         = GetFirstID('Gulool_Ja_Ja'),
-            CHAMROSH             = GetFirstID('Chamrosh'),
-            IRIRI_SAMARIRI       = GetFirstID('Iriri_Samariri'),
-            POROGGO_CASANOVA     = GetFirstID('Poroggo_Casanova'),
-            MAMOOL_JA            = GetFirstID('Mamool_Ja'),
-            MIKILULU             = GetFirstID('Mikilulu'),
-            MIKIRURU             = GetFirstID('Mikiruru'),
-            NIKILULU             = GetFirstID('Nikilulu'),
-            MIKILURU             = GetFirstID('Mikiluru'),
-            MIKIRULU             = GetFirstID('Mikirulu'),
-            VOIDWATCH            = GetTableOfIDs('Yalungur'),
-        },
+    {
+        ZIZZY_ZILLAH           = GetFirstID('Zizzy_Zillah'),
+        FIREDANCE_MAGMAAL_JA   = GetFirstID('Firedance_Magmaal_Ja'),
+        GULOOL_JA_JA           = GetFirstID('Gulool_Ja_Ja'),
+        CHAMROSH               = GetFirstID('Chamrosh'),
+        IRIRI_SAMARIRI         = GetFirstID('Iriri_Samariri'),
+        POROGGO_CASANOVA       = GetFirstID('Poroggo_Casanova'),
+        MAMOOL_JA              = GetFirstID('Mamool_Ja'),
+        MIKILULU               = GetFirstID('Mikilulu'),
+        MIKIRURU               = GetFirstID('Mikiruru'),
+        NIKILULU               = GetFirstID('Nikilulu'),
+        MIKILURU               = GetFirstID('Mikiluru'),
+        MIKIRULU               = GetFirstID('Mikirulu'),
+        HUNDRED_FACE_HAPOOL_JA = GetFirstID('Hundredfaced_Hapool_Ja'),
+        VOIDWATCH            = GetTableOfIDs('Yalungur'),
+    },
     npc =
     {
         LOGGING      = GetTableOfIDs('Logging_Point'),

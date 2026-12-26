@@ -8,6 +8,7 @@ local boneyardGullyID = zones[xi.zone.BONEYARD_GULLY]
 local content = Battlefield:new({
     zoneId           = xi.zone.BONEYARD_GULLY,
     battlefieldId    = xi.battlefield.id.SHEEP_IN_ANTLIONS_CLOTHING,
+    canLoseExp       = false,
     maxPlayers       = 18,
     levelCap         = 75,
     timeLimit        = utils.minutes(15),
@@ -21,7 +22,10 @@ local content = Battlefield:new({
         boneyardGullyID.mob.TUCHULCHA + 10,
         boneyardGullyID.mob.TUCHULCHA + 16,
     },
-    grantXP = 2500,
+
+    grantXP            = 2500,
+    grantXPAtCrate     = true,
+    recommendedPlayers = 6,
 })
 
 content.groups =
@@ -61,7 +65,8 @@ content.groups =
 }
 
 -- Possible Swift, Armored, and Shrewd Hunter Antlion spawn positions as well as possible Sandpit locations for Tuchulcha.
-local antlionPositions =
+-- Tuchulcha.lua reads this table when he burrows.
+content.antlionPositions =
 {
     [1] =
     {
@@ -110,8 +115,8 @@ local antlionPositions =
 }
 
 function content:setupBattlefield(battlefield)
-    local area = battlefield:getArea()
-    local positions = antlionPositions[area]
+    local area      = battlefield:getArea()
+    local positions = content.antlionPositions[area]
     if not positions then
         return
     end

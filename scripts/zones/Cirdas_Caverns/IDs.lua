@@ -19,14 +19,14 @@ zones[xi.zone.CIRDAS_CAVERNS] =
         SHARP_THORNS_PROTRUDE         = 7882, -- Sharp thorns protrude from the surface.
     },
     mob =
-        {
-            REIVE_MOB_OFFSET = GetFirstID('Knotted_Root'),
-        },
+    {
+        REIVE_MOB_OFFSET = GetFirstID('Knotted_Root'),
+    },
     npc =
     {
         CASTOFF_POINT_OFFSET   = GetFirstID('Castoff_Point'),
         REIVE_COLLISION_OFFSET = GetFirstID('_pim'),
-        SCALABLE_AREA_OFFSET   = GetFirstID('Scalable_Area_0'),
+        SCALABLE_AREA_OFFSET   = GetFirstID('Scalable_Area'),
     },
 }
 

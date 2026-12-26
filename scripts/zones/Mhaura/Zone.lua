@@ -46,11 +46,17 @@ zoneObject.onZoneIn = function(player, prevZone)
             prevZone == xi.zone.OPEN_SEA_ROUTE_TO_MHAURA or
             prevZone == xi.zone.SHIP_BOUND_FOR_MHAURA_PIRATES)
         then
-            cs = { 202, -1, bit.bor(xi.cutsceneFlag.UNKNOWN_1, xi.cutsceneFlag.NO_PCS) }
+            cs = { 202, -1, bit.bor(xi.cutsceneFlag.RESET_CAMERA, xi.cutsceneFlag.NO_PCS) }
             player:setPos(14.960, -3.430, 18.423, 192)
         else
             player:setPos(0.003, -6.252, 117.971, 65)
         end
+    end
+
+    -- Logged out on the docked ferry. Move them to the dock.
+    local zone = player:getZone()
+    if zone and zone:isPointInTriggerArea(493, player:getPos()) then
+        player:setPos(8.112, -1.362, 5.239, 70)
     end
 
     return cs
@@ -77,9 +83,9 @@ zoneObject.onTransportEvent = function(player, prevZoneId, transportName)
             player:startEvent(200, {
                 isHidden = true,
                 flags    = bit.bor(
-                    xi.cutsceneFlag.UNKNOWN_1,
+                    xi.cutsceneFlag.RESET_CAMERA,
                     xi.cutsceneFlag.NO_PCS,
-                    xi.cutsceneFlag.UNKNOWN_7
+                    xi.cutsceneFlag.NO_IDLE_WAIT
                 ),
             })
         else
@@ -91,9 +97,9 @@ zoneObject.onTransportEvent = function(player, prevZoneId, transportName)
             player:startEvent(200, {
                 isHidden = true,
                 flags    = bit.bor(
-                    xi.cutsceneFlag.UNKNOWN_1,
+                    xi.cutsceneFlag.RESET_CAMERA,
                     xi.cutsceneFlag.NO_PCS,
-                    xi.cutsceneFlag.UNKNOWN_7
+                    xi.cutsceneFlag.NO_IDLE_WAIT
                 ),
             })
         else

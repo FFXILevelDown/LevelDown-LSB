@@ -9,6 +9,7 @@ local entity = {}
 
 entity.onMobInitialize = function(mob)
     mob:setRespawnTime(math.randomInt(75600, 86400))
+    mob:setMobMod(xi.mobMod.ALWAYS_AGGRO, 1)
 end
 
 entity.onMobMobskillChoose = function(mob, target, skillId)

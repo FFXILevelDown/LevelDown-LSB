@@ -37,7 +37,7 @@ zones[xi.zone.RUAUN_GARDENS] =
     },
 
     mob =
-        {
+    {
         BYAKKO        = GetFirstID('Byakko'),
         DESPOT        = GetFirstID('Despot'),
         GENBU         = GetFirstID('Genbu'),
@@ -47,7 +47,7 @@ zones[xi.zone.RUAUN_GARDENS] =
         SEIRYU        = GetFirstID('Seiryu'),
         SUZAKU        = GetFirstID('Suzaku'),
         VOIDWATCH     = GetTableOfIDs('Aello'),
-        },
+    },
 
     npc =
     {

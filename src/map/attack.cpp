@@ -576,7 +576,7 @@ void CAttack::ProcessDamage()
                     }
                 }
                 else if (m_attacker->objtype == TYPE_PET && m_attacker->PMaster && dynamic_cast<const CCharEntity*>(m_attacker->PMaster) != nullptr &&
-                         static_cast<CPetEntity*>(m_attacker)->getPetType() == PET_TYPE::AUTOMATON)
+                         static_cast<CPetEntity*>(m_attacker)->getPetType() == xi::PetType::Automaton)
                 {
                     puppetutils::TrySkillUP(static_cast<CAutomatonEntity*>(m_attacker), xi::SkillType::AutomatonMelee, m_victim->GetMLevel());
                 }
@@ -774,7 +774,7 @@ void CAttack::ProcessDamage()
             }
         }
         else if (m_attacker->objtype == TYPE_PET && m_attacker->PMaster && dynamic_cast<const CCharEntity*>(m_attacker->PMaster) != nullptr &&
-                 static_cast<CPetEntity*>(m_attacker)->getPetType() == PET_TYPE::AUTOMATON)
+                 static_cast<CPetEntity*>(m_attacker)->getPetType() == xi::PetType::Automaton)
         {
             puppetutils::TrySkillUP(static_cast<CAutomatonEntity*>(m_attacker), xi::SkillType::AutomatonMelee, m_victim->GetMLevel());
         }

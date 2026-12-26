@@ -127,12 +127,131 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         co_return;
     }
 
-    auto random_offset = static_cast<std::chrono::milliseconds>(xirand::GetRandomNumber(2000, 3000));
+    /* LD TRUST GAMBITS */ // healers and tanks act sooner
+    const auto random_offset = [&]
+    {
+        if (const uint32 delay = POwner->GetLocalVar("TRUST_ACTION_DELAY"); delay > 0)
+        {
+            return std::chrono::milliseconds(delay);
+        }
+
+        const auto job = POwner->GetMJob();
+        if (job == xi::Job::WHM || job == xi::Job::PLD || job == xi::Job::RUN)
+        {
+            return std::chrono::milliseconds(xirand::GetRandomNumber(1000, 2000));
+        }
+
+        return std::chrono::milliseconds(xirand::GetRandomNumber(2000, 3000));
+    }();
     m_lastAction       = tick + random_offset;
 
     // Deal with TP skills before any gambits
     // TODO: Should this be its own special gambit?
-    if (POwner->health.tp >= 1000 && TryTrustSkill())
+    // Rules that react to someone being hurt
+    const auto healsByHp = [](const Gambit_t& gambit)
+    {
+        if (gambit.target_selector == G_TARGET::SELF || gambit.target_selector == G_TARGET::TARGET)
+        {
+            return false;
+        }
+
+        return std::ranges::any_of(
+            gambit.predicate_groups,
+            [](const PredicateGroup_t& group)
+            {
+                return std::ranges::any_of(
+                    group.predicates,
+                    [](const Predicate_t& predicate)
+                    {
+                        return predicate.condition == G_CONDITION::HPP_LT;
+                    });
+            });
+    };
+
+    // Cast, unless another trust is already on it or the enemy would shrug it off
+    const auto castOnce = [&](const EntityId castTarget, const xi::Spell spellId, const G_SELECT select) -> bool
+    {
+        auto* PSpell      = spell::GetSpell(spellId);
+        auto* PCastTarget = castTarget.resolve<CBattleEntity>();
+
+        if (PSpell != nullptr && PCastTarget != nullptr)
+        {
+            if (PCastTarget->allegiance == POwner->allegiance)
+            {
+                bool alreadyCasting = false;
+                static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts(
+                    [&](CBattleEntity* PMember)
+                    {
+                        if (PMember == POwner || PMember->objtype != TYPE_TRUST)
+                        {
+                            return;
+                        }
+
+                        auto* PState = dynamic_cast<CMagicState*>(PMember->PAI->GetCurrentState());
+                        if (PState == nullptr || PState->target().resolve<CBattleEntity>() != PCastTarget)
+                        {
+                            return;
+                        }
+
+                        auto* POther = PState->GetSpell();
+                        if (POther == PSpell ||
+                            (PSpell->getSpellFamily() != xi::SpellFamily::None && POther->getSpellFamily() == PSpell->getSpellFamily()))
+                        {
+                            alreadyCasting = true;
+                        }
+                    });
+
+                if (alreadyCasting)
+                {
+                    return false;
+                }
+            }
+            else if ((select == G_SELECT::HIGHEST || select == G_SELECT::RANDOM) && PSpell->dealsDamage())
+            {
+                static const std::unordered_map<xi::Element, xi::Mod> resistanceRanks = {
+                    { xi::Element::Fire, xi::Mod::FIRE_RES_RANK },
+                    { xi::Element::Ice, xi::Mod::ICE_RES_RANK },
+                    { xi::Element::Wind, xi::Mod::WIND_RES_RANK },
+                    { xi::Element::Earth, xi::Mod::EARTH_RES_RANK },
+                    { xi::Element::Thunder, xi::Mod::THUNDER_RES_RANK },
+                    { xi::Element::Water, xi::Mod::WATER_RES_RANK },
+                    { xi::Element::Light, xi::Mod::LIGHT_RES_RANK },
+                    { xi::Element::Dark, xi::Mod::DARK_RES_RANK },
+                };
+
+                const auto rank = resistanceRanks.find(PSpell->getElement());
+                if (rank != resistanceRanks.end() && PCastTarget->getMod(rank->second) >= 4)
+                {
+                    return false;
+                }
+            }
+        }
+
+        return controller->Cast(castTarget, spellId);
+    };
+
+    // A trust with healing rules cures a badly hurt party member before using a weapon skill
+    const bool healFirst = [&]
+    {
+        if (!std::ranges::any_of(gambits, healsByHp))
+        {
+            return false;
+        }
+
+        bool hurt = false;
+        static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts(
+            [&](CBattleEntity* PMember)
+            {
+                if (PMember->isAlive() && PMember->loc.zone == POwner->loc.zone && PMember->GetHPP() < 50)
+                {
+                    hurt = true;
+                }
+            });
+
+        return hurt;
+    }();
+
+    if (!healFirst && POwner->health.tp >= 1000 && TryTrustSkill())
     {
         co_return;
     }
@@ -290,6 +409,33 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
         }
 
         // For each potential target, check if the predicates resolves
+        // No PLD or RUN: whoever the enemy is attacking counts as the tank
+        if (targetType == G_TARGET::TANK && potentialTargets.empty())
+        {
+            auto* PMob    = POwner->GetBattleTarget();
+            auto* PVictim = PMob != nullptr ? PMob->GetBattleTarget() : nullptr;
+
+            static_cast<CCharEntity*>(POwner->PMaster)->ForPartyWithTrusts(
+                [&](CBattleEntity* PMember)
+                {
+                    if (PMember == PVictim && isValidMember(target, PMember))
+                    {
+                        potentialTargets.push_back(PMember);
+                    }
+                });
+        }
+
+        if (potentialTargets.size() > 1 && healsByHp(gambit))
+        {
+            std::ranges::stable_sort(
+                potentialTargets,
+                {},
+                [](CBattleEntity* PTarget)
+                {
+                    return PTarget->GetHPP();
+                });
+        }
+
         for (auto& potentialTarget : potentialTargets)
         {
             // All predicate groups must resolve successfully for the target to be considered
@@ -493,7 +639,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                 // Basic validation: SPECIFIC must exist
                 if (action.select == G_SELECT::SPECIFIC)
                 {
-                    if (ability::GetAbility(action.select_arg) == nullptr)
+                    if (ability::GetAbility(static_cast<xi::JobAbility>(action.select_arg)) == nullptr)
                     {
                         canExecute[i] = false;
                     }
@@ -525,6 +671,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
 
         // Execute actions that passed the pre-checks. Use resolvedSpells for spells where available.
         bool executedAnyAction = false;
+        bool startedAction     = false;
         for (size_t i = 0; i < gambit.actions.size(); ++i)
         {
             if (!canExecute[i])
@@ -536,16 +683,14 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
 
             if (action.reaction == G_REACTION::RATTACK)
             {
-                controller->RangedAttack(target->entityId());
-                executedAnyAction = true;
+                startedAction = controller->RangedAttack(target->entityId()) || startedAction;
             }
             else if (action.reaction == G_REACTION::MA)
             {
                 // Use the pre resolved spell if present, otherwise fall back
                 if (resolvedSpells[i].has_value())
                 {
-                    controller->Cast(target->entityId(), resolvedSpells[i].value());
-                    executedAnyAction = true;
+                    startedAction = castOnce(target->entityId(), resolvedSpells[i].value(), action.select) || startedAction;
                 }
                 else
                 {
@@ -555,8 +700,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto spell_id = POwner->SpellContainer->GetAvailable(static_cast<xi::Spell>(action.select_arg));
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::HIGHEST)
@@ -564,8 +708,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto spell_id = POwner->SpellContainer->GetBestAvailable(static_cast<xi::SpellFamily>(action.select_arg));
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::BEST_INDI)
@@ -574,8 +717,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto  spell_id = POwner->SpellContainer->GetBestIndiSpell(PMaster);
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::ENTRUSTED)
@@ -585,8 +727,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         target         = PMaster;
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::BEST_AGAINST_TARGET)
@@ -595,8 +736,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto spell_id      = POwner->SpellContainer->GetBestAgainstTargetWeakness(target, spell_to_cast);
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::DEF_BAR_ELEMENT)
@@ -632,8 +772,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
 
                             if (maybeSpellId.has_value())
                             {
-                                controller->Cast(target->entityId(), maybeSpellId.value());
-                                executedAnyAction = true;
+                                startedAction = castOnce(target->entityId(), maybeSpellId.value(), action.select) || startedAction;
                             }
                         }
                     }
@@ -642,8 +781,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto spell_id = POwner->SpellContainer->GetStormDay();
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::HELIX_DAY)
@@ -651,8 +789,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto spell_id = POwner->SpellContainer->GetHelixDay();
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::EN_MOB_WEAKNESS)
@@ -661,8 +798,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto           spell_id     = POwner->SpellContainer->EnSpellAgainstTargetWeakness(battleTarget);
                         if (spell_id.has_value())
                         {
-                            controller->Cast(POwner->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(POwner->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::STORM_MOB_WEAKNESS)
@@ -670,8 +806,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto spell_id = POwner->SpellContainer->StormDayAgainstTargetWeakness(target);
                         if (spell_id.has_value())
                         {
-                            controller->Cast(POwner->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(POwner->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::HELIX_MOB_WEAKNESS)
@@ -679,8 +814,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto spell_id = POwner->SpellContainer->HelixAgainstTargetWeakness(target);
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::RANDOM)
@@ -688,8 +822,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         auto spell_id = POwner->SpellContainer->GetSpell();
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                     else if (action.select == G_SELECT::MB_ELEMENT)
@@ -731,15 +864,14 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
 
                         if (spell_id.has_value())
                         {
-                            controller->Cast(target->entityId(), spell_id.value());
-                            executedAnyAction = true;
+                            startedAction = castOnce(target->entityId(), spell_id.value(), action.select) || startedAction;
                         }
                     }
                 }
             }
             else if (action.reaction == G_REACTION::JA)
             {
-                auto* PAbility = ability::GetAbility(action.select_arg);
+                auto* PAbility = ability::GetAbility(static_cast<xi::JobAbility>(action.select_arg));
                 if (PAbility == nullptr)
                 {
                     // If SPECIFIC was validated earlier this shouldn't happen; skip this action.
@@ -753,13 +885,13 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     auto currentTP = POwner->health.tp;
 
                     // clang-format off
-                        ABILITY wlist[5] =
+                        xi::JobAbility wlist[5] =
                         {
-                            ABILITY_CURING_WALTZ_V,
-                            ABILITY_CURING_WALTZ_IV,
-                            ABILITY_CURING_WALTZ_III,
-                            ABILITY_CURING_WALTZ_II,
-                            ABILITY_CURING_WALTZ,
+                            xi::JobAbility::CuringWaltzV,
+                            xi::JobAbility::CuringWaltzIv,
+                            xi::JobAbility::CuringWaltzIii,
+                            xi::JobAbility::CuringWaltzIi,
+                            xi::JobAbility::CuringWaltz,
                         };
                     // clang-format on
 
@@ -778,19 +910,19 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         {
                             switch (PWaltzAbility->getID())
                             {
-                                case ABILITY_CURING_WALTZ_V:
+                                case xi::JobAbility::CuringWaltzV:
                                     tpCost = 800;
                                     break;
-                                case ABILITY_CURING_WALTZ_IV:
+                                case xi::JobAbility::CuringWaltzIv:
                                     tpCost = 650;
                                     break;
-                                case ABILITY_CURING_WALTZ_III:
+                                case xi::JobAbility::CuringWaltzIii:
                                     tpCost = 500;
                                     break;
-                                case ABILITY_CURING_WALTZ_II:
+                                case xi::JobAbility::CuringWaltzIi:
                                     tpCost = 350;
                                     break;
-                                case ABILITY_CURING_WALTZ:
+                                case xi::JobAbility::CuringWaltz:
                                     tpCost = 200;
                                     break;
                                 default:
@@ -800,8 +932,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                             if (tpCost != 0 && currentTP >= tpCost)
                             {
                                 PAbility = PWaltzAbility;
-                                controller->Ability(target->entityId(), PAbility->getID());
-                                executedAnyAction = true;
+                                startedAction = controller->Ability(target->entityId(), std::to_underlying(PAbility->getID())) || startedAction;
                             }
                         }
                     }
@@ -820,8 +951,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                 {
                     if (target != nullptr)
                     {
-                        controller->Ability(target->entityId(), PAbility->getID());
-                        executedAnyAction = true;
+                        startedAction = controller->Ability(target->entityId(), std::to_underlying(PAbility->getID())) || startedAction;
                     }
                 }
 
@@ -836,7 +966,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         {
                             if (PartyHasHealer())
                             {
-                                if (auto* PSambaAbility = ability::GetAbility(ABILITY_HASTE_SAMBA))
+                                if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::HasteSamba))
                                 {
                                     PAbility = PSambaAbility;
                                     tpCost   = 350;
@@ -844,7 +974,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                             }
                             else
                             {
-                                if (auto* PSambaAbility = ability::GetAbility(ABILITY_DRAIN_SAMBA_III))
+                                if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::DrainSambaIii))
                                 {
                                     PAbility = PSambaAbility;
                                     tpCost   = 400;
@@ -855,7 +985,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         {
                             if (PartyHasHealer())
                             {
-                                if (auto* PSambaAbility = ability::GetAbility(ABILITY_HASTE_SAMBA))
+                                if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::HasteSamba))
                                 {
                                     PAbility = PSambaAbility;
                                     tpCost   = 350;
@@ -863,7 +993,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                             }
                             else
                             {
-                                if (auto* PSambaAbility = ability::GetAbility(ABILITY_DRAIN_SAMBA_II))
+                                if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::DrainSambaIi))
                                 {
                                     PAbility = PSambaAbility;
                                     tpCost   = 250;
@@ -872,7 +1002,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         }
                         else if (mLevel < 45 && mLevel > 35)
                         {
-                            if (auto* PSambaAbility = ability::GetAbility(ABILITY_DRAIN_SAMBA_II))
+                            if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::DrainSambaIi))
                             {
                                 PAbility = PSambaAbility;
                                 tpCost   = 250;
@@ -880,7 +1010,7 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                         }
                         else
                         {
-                            if (auto* PSambaAbility = ability::GetAbility(ABILITY_DRAIN_SAMBA))
+                            if (auto* PSambaAbility = ability::GetAbility(xi::JobAbility::DrainSamba))
                             {
                                 PAbility = PSambaAbility;
                                 tpCost   = 100;
@@ -890,15 +1020,14 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
 
                     if (tpCost != 0 && (currentTP >= tpCost))
                     {
-                        controller->Ability(target->entityId(), PAbility->getID());
-                        executedAnyAction = true;
+                        startedAction = controller->Ability(target->entityId(), std::to_underlying(PAbility->getID())) || startedAction;
                     }
                 }
                 else if (action.select == G_SELECT::RUNE_DAY)
                 {
                     uint32 localVarElement = POwner->GetLocalVar("[Gambit]CastElement");
                     uint32 element         = std::to_underlying(battleutils::GetDayElement());
-                    auto   ability         = ABILITY_IGNIS;
+                    auto   ability         = xi::JobAbility::Ignis;
 
                     if (localVarElement > 0)
                     {
@@ -908,43 +1037,41 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
                     switch (static_cast<xi::Element>(element))
                     {
                         case xi::Element::Fire:
-                            ability = ABILITY_UNDA;
+                            ability = xi::JobAbility::Unda;
                             break;
                         case xi::Element::Ice:
-                            ability = ABILITY_IGNIS;
+                            ability = xi::JobAbility::Ignis;
                             break;
                         case xi::Element::Wind:
-                            ability = ABILITY_GELUS;
+                            ability = xi::JobAbility::Gelus;
                             break;
                         case xi::Element::Earth:
-                            ability = ABILITY_FLABRA;
+                            ability = xi::JobAbility::Flabra;
                             break;
                         case xi::Element::Thunder:
-                            ability = ABILITY_TELLUS;
+                            ability = xi::JobAbility::Tellus;
                             break;
                         case xi::Element::Water:
-                            ability = ABILITY_SULPOR;
+                            ability = xi::JobAbility::Sulpor;
                             break;
                         case xi::Element::Light:
-                            ability = ABILITY_TENEBRAE;
+                            ability = xi::JobAbility::Tenebrae;
                             break;
                         case xi::Element::Dark:
-                            ability = ABILITY_LUX;
+                            ability = xi::JobAbility::Lux;
                             break;
                         default:
-                            ability = ABILITY_IGNIS;
+                            ability = xi::JobAbility::Ignis;
                             break;
                     }
-                    controller->Ability(target->entityId(), ability);
-                    executedAnyAction = true;
+                    startedAction = controller->Ability(target->entityId(), std::to_underlying(ability)) || startedAction;
                 }
             }
             else if (action.reaction == G_REACTION::MS)
             {
                 if (action.select == G_SELECT::SPECIFIC)
                 {
-                    controller->MobSkill(target->entityId(), static_cast<xi::MobSkill>(action.select_arg), std::nullopt);
-                    executedAnyAction = true;
+                    startedAction = controller->MobSkill(target->entityId(), static_cast<xi::MobSkill>(action.select_arg), std::nullopt) || startedAction;
                 }
             }
             else if (action.reaction == G_REACTION::ANIM_STRING)
@@ -1000,11 +1127,24 @@ auto CGambitsContainer::Tick(timer::time_point tick) -> Task<void>
             }
         }
 
+        executedAnyAction = executedAnyAction || startedAction;
+
         // If we executed any action and the gambit has a retry_delay, set last_used
         if (executedAnyAction && gambit.retry_delay != 0)
         {
             gambit.last_used = tick;
         }
+
+        if (startedAction)
+        {
+            break;
+        }
+    }
+
+    if (healFirst && POwner->health.tp >= 1000 && !POwner->PAI->IsCurrentState<CMagicState>() &&
+        !POwner->PAI->IsCurrentState<CAbilityState>() && !POwner->PAI->IsCurrentState<CMobSkillState>())
+    {
+        TryTrustSkill();
     }
 }
 
@@ -1103,7 +1243,7 @@ auto CGambitsContainer::CheckTrigger(const CBattleEntity* triggerTarget, const G
             }
             case G_CONDITION::JA_ON_COOLDOWN:
             {
-                auto* PAbility = ability::GetAbility(static_cast<ABILITY>(predicate.condition_arg));
+                auto* PAbility = ability::GetAbility(static_cast<xi::JobAbility>(predicate.condition_arg));
                 predicateResults.push_back(PAbility->getRecastTime() > 0s);
                 continue;
             }
@@ -1523,6 +1663,34 @@ auto CGambitsContainer::TryTrustSkill() -> bool
         return false;
     }
 
+    const auto canClose = [&](CStatusEffect* PEffect) -> bool
+    {
+        const uint16 power = PEffect->GetPower();
+        if (power == 0)
+        {
+            return false;
+        }
+
+        const std::list<xi::SkillchainType> resonance = {
+            static_cast<xi::SkillchainType>(power & 0xF),
+            static_cast<xi::SkillchainType>(power >> 4 & 0xF),
+            static_cast<xi::SkillchainType>(power >> 8),
+        };
+
+        return std::ranges::any_of(
+            tp_skills,
+            [&](const TrustSkill_t& skill)
+            {
+                const std::list<xi::SkillchainType> properties = {
+                    static_cast<xi::SkillchainType>(skill.primary),
+                    static_cast<xi::SkillchainType>(skill.secondary),
+                    static_cast<xi::SkillchainType>(skill.tertiary),
+                };
+
+                return battleutils::FormSkillchain(resonance, properties) != xi::SkillchainType::None;
+            });
+    };
+
     auto checkTPTrigger = [&]() -> bool
     {
         if (POwner->health.tp >= 3000)
@@ -1573,9 +1741,7 @@ auto CGambitsContainer::TryTrustSkill() -> bool
             {
                 auto* PSCEffect = target->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Skillchain);
 
-                // TODO: ...and has a valid WS...
-
-                return PSCEffect && PSCEffect->GetStartTime() + 3s < timer::now() && PSCEffect->GetTier() == 0;
+                return PSCEffect && PSCEffect->GetStartTime() + 3s < timer::now() && PSCEffect->GetTier() == 0 && canClose(PSCEffect);
             }
             case G_TP_TRIGGER::CLOSER_UNTIL_TP: // Will hold TP to close a SC, but WS immediately once specified value is reached.
             {
@@ -1589,9 +1755,7 @@ auto CGambitsContainer::TryTrustSkill() -> bool
                 }
                 auto* PSCEffect = target->StatusEffectContainer->GetStatusEffect(xi::StatusEffect::Skillchain);
 
-                // TODO: ...and has a valid WS...
-
-                return PSCEffect && PSCEffect->GetStartTime() + 3s < timer::now() && PSCEffect->GetTier() == 0;
+                return PSCEffect && PSCEffect->GetStartTime() + 3s < timer::now() && PSCEffect->GetTier() == 0 && canClose(PSCEffect);
             }
             default:
             {
@@ -1649,9 +1813,21 @@ auto CGambitsContainer::TryTrustSkill() -> bool
 
                 if (!PSCEffect) // Opener
                 {
-                    // TODO: This relies on the skills being passed in in some kind of correct order...
-                    // Probably best to do this another way
-                    chosen_skill = tp_skills.at(tp_skills.size() - 1);
+                    // Highest tier property, then most properties. Later skills win ties.
+                    const auto rank = [](const TrustSkill_t& skill)
+                    {
+                        return std::make_pair(
+                            std::max({ skill.primary, skill.secondary, skill.tertiary }),
+                            (skill.primary != 0) + (skill.secondary != 0) + (skill.tertiary != 0));
+                    };
+
+                    for (const auto& skill : tp_skills)
+                    {
+                        if (!chosen_skill || rank(skill) >= rank(*chosen_skill))
+                        {
+                            chosen_skill = skill;
+                        }
+                    }
                     break;
                 }
 
@@ -1792,6 +1968,13 @@ auto CGambitsContainer::TryTrustSkill() -> bool
                 break;
             }
         }
+    }
+
+    // Nothing closes the open skillchain: only a CLOSER waits for the next one
+    if (!chosen_skill && !tp_skills.empty() && tp_trigger != G_TP_TRIGGER::CLOSER &&
+        (tp_select == G_SELECT::RANDOM || tp_select == G_SELECT::HIGHEST) && checkTPTrigger())
+    {
+        chosen_skill = xirand::GetRandomElement(tp_skills);
     }
 
     if (chosen_skill)

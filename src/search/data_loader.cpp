@@ -379,16 +379,19 @@ auto CDataLoader::GetAccIdByIp(const std::string& ip) const -> uint32
 
     const uint32 addr = (a & 0xFF) | ((b & 0xFF) << 8) | ((c & 0xFF) << 16) | ((d & 0xFF) << 24);
 
+    uint32 accid = 0;
     if (auto rset = db::preparedStmt(
             "SELECT accid FROM accounts_sessions WHERE client_addr = ? AND client_addr != 0 "
             "ORDER BY accid DESC LIMIT 1",
             addr);
         rset && rset->next())
     {
-        return rset->get<uint32>("accid");
+        accid = rset->get<uint32>("accid");
     }
 
-    return 0;
+    ShowInfoFmt("LD DEBUG: GetAccIdByIp(\"{}\") -> addr={} accid={}", ip, addr, accid); /* LD DEBUG: GetAccIdByIp */
+
+    return accid;
 }
 
 auto CDataLoader::GetPlayersList(SearchRequest sr, int* count) const -> std::vector<SearchEntity>
