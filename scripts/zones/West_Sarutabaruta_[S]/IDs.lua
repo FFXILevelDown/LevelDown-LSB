@@ -36,7 +36,6 @@ zones[xi.zone.WEST_SARUTABARUTA_S] =
     {
         JEDUAH = GetFirstID('Jeduah'),
         RAMPONNEAU = GetFirstID('Ramponneau'),
-        VOIDWATCH  = GetTableOfIDs('Pancimanci'),
         VOIDWALKER =
         {
             [xi.keyItem.CLEAR_ABYSSITE] =

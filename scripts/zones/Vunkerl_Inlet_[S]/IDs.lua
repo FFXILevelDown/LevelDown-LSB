@@ -26,7 +26,6 @@ zones[xi.zone.VUNKERL_INLET_S] =
     {
         BIG_BANG = GetFirstID('Big_Bang'),
         PALLAS   = GetFirstID('Pallas'),
-        VOIDWATCH = GetTableOfIDs('Gaunab'),
     },
     npc =
     {

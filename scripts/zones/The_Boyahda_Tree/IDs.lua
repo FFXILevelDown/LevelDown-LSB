@@ -48,7 +48,6 @@ zones[xi.zone.THE_BOYAHDA_TREE] =
         MIMIC             = GetFirstID('Mimic'),
         UNUT              = GetFirstID('Unut'),
         VOLUPTUOUS_VIVIAN = GetFirstID('Voluptuous_Vivian'),
-        VOIDWATCH         = GetTableOfIDs('Modron'),
     },
     npc =
     {

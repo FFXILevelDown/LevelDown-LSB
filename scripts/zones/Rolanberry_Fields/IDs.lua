@@ -59,7 +59,6 @@ zones[xi.zone.ROLANBERRY_FIELDS] =
         SILK_CATERPILLAR   = GetFirstID('Silk_Caterpillar'),
         SIMURGH            = GetFirstID('Simurgh'),
         CHUGLIX_BERRYPAWS  = GetFirstID('Chuglix_Berrypaws'),
-        VOIDWATCH          = GetTableOfIDs('Yatagarasu'),
 
         VOIDWALKER =
         {

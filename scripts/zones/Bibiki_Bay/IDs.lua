@@ -62,7 +62,6 @@ zones[xi.zone.BIBIKI_BAY] =
         PEERIFOOL  = GetFirstID('Peerifool'),
         SERRA      = GetFirstID('Serra'),
         SPLACKNUCK = GetFirstID('Splacknuck'),
-        VOIDWATCH  = GetTableOfIDs('Bismarck'),
     },
     npc =
     {

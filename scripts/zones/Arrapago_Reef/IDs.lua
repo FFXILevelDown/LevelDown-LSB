@@ -66,7 +66,6 @@ zones[xi.zone.ARRAPAGO_REEF] =
         NUHN                  = GetFirstID('Nuhn'),
         VELIONIS              = GetFirstID('Velionis'),
         ZAREEHKL_THE_JUBILANT = GetFirstID('Zareehkl_the_Jubilant'),
-        VOIDWATCH             = GetTableOfIDs('Dimgruzub'),
     },
     npc =
     {

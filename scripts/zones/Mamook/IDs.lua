@@ -54,7 +54,6 @@ zones[xi.zone.MAMOOK] =
         MIKILURU               = GetFirstID('Mikiluru'),
         MIKIRULU               = GetFirstID('Mikirulu'),
         HUNDRED_FACE_HAPOOL_JA = GetFirstID('Hundredfaced_Hapool_Ja'),
-        VOIDWATCH            = GetTableOfIDs('Yalungur'),
     },
     npc =
     {

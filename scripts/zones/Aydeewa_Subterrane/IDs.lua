@@ -50,7 +50,6 @@ zones[xi.zone.AYDEEWA_SUBTERRANE] =
         PANDEMONIUM_WARDEN    = GetFirstID('Pandemonium_Warden'),
         PANDEMONIUM_LAMPS     = GetTableOfIDs('Pandemonium_Lamp'),
         PANDEMONIUM_AVATARS   = GetTableOfIDs('Pandemonium_Lamp_Avatar'),
-        VOIDWATCH             = GetTableOfIDs('Morta'),
     },
     npc =
     {

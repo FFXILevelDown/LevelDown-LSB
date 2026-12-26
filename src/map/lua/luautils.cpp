@@ -92,6 +92,7 @@
 #include "data/enums/mob_mod.h"
 #include "data/enums/msg_basic.h"
 #include "data/loader.h"
+#include "data/yaml/merge.h" // LD: module zone ids
 #include "fishingcontest.h"
 #include "instance.h"
 #include "ipc_client.h"
@@ -1471,6 +1472,26 @@ void PopulateIDLookups(const xi::ZoneId zoneId, const std::string& zoneName, con
     {
         sol::error err = result;
         ShowError(err.what());
+    }
+
+    /* LD ZONE IDS */ // each file returns a function that adds ids to zones[zoneId]
+    for (const auto& path : xi::data::getDataModulePaths(fmt::format("zone_ids/{}", zoneName), ".lua"))
+    {
+        const auto loaded = lua.safe_script_file(path);
+        if (!loaded.valid())
+        {
+            const sol::error err = loaded;
+            ShowError(err.what());
+            continue;
+        }
+
+        const sol::protected_function addIds = loaded;
+        const auto                    added  = addIds(lua["zones"][zoneId]);
+        if (!added.valid())
+        {
+            const sol::error err = added;
+            ShowErrorFmt("{}: {}", path, err.what());
+        }
     }
 
     lua.set_function(

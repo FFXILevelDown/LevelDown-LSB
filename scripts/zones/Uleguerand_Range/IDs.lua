@@ -41,7 +41,6 @@ zones[xi.zone.ULEGUERAND_RANGE] =
         SKVADER      = GetFirstID('Skvader'),
         SNOW_MAIDEN  = GetFirstID('Snow_Maiden'),
         WHITE_CONEY  = GetFirstID('White_Coney'),
-        VOIDWATCH   = GetTableOfIDs('Isarukitsck'),
     },
     npc =
     {

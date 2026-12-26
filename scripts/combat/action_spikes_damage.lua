@@ -69,7 +69,7 @@ local function validateParameters(actor, target, fedData)
 end
 
 -----------------------------------
--- Global functions called from "entity.onSpikesDamage()"
+-- Global functions called from "emtity.onSpikesDamage()"
 -----------------------------------
 
 -- Disable cyclomatic complexity check for this function:
