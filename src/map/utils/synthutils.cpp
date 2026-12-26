@@ -627,7 +627,30 @@ auto calculateSynthResult(CCharEntity* PChar) -> SynthesisOutcome
     }
 
     // See: https://www.bluegartr.com/threads/130586-CraftyMath-v2-Post-September-2017-Update page 3.
-    chanceHQ = (chanceHQ + 100.0 * static_cast<double>(PChar->getMod(xi::Mod::SYNTH_HQ_RATE)) / 512.0) * settings::get<double>("map.CRAFT_HQ_CHANCE_MULTIPLIER");
+    /* LD ARTISAN MASTERY HQ RATE */
+    // The recipe's main craft (highest required level) also adds its own SYNTH_HQ_RATE_<craft> mod.
+    // SYNTH_HQ_RATE_WOODWORKING..COOKING follow the same order as the crafting skills.
+    const auto mainCraftOffset = [&]
+    {
+        constexpr uint8 craftCount = 8;
+
+        uint8 offset   = 0;
+        uint8 required = 0;
+        for (uint8 craft = 0; craft < craftCount; ++craft)
+        {
+            if (PChar->craftState().skillRequired(craft) > required)
+            {
+                required = PChar->craftState().skillRequired(craft);
+                offset   = craft;
+            }
+        }
+
+        return offset;
+    }();
+
+    const int16 craftHQRate = PChar->getMod(static_cast<xi::Mod>(static_cast<int32>(xi::Mod::SYNTH_HQ_RATE_WOODWORKING) + mainCraftOffset));
+
+    chanceHQ = (chanceHQ + 100.0 * static_cast<double>(PChar->getMod(xi::Mod::SYNTH_HQ_RATE) + craftHQRate) / 512.0) * settings::get<double>("map.CRAFT_HQ_CHANCE_MULTIPLIER");
 
     // Limit max hq chance
     chanceHQ = std::min(chanceHQ, 80.0);
