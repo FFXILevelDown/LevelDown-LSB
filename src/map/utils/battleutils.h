@@ -209,7 +209,7 @@ auto MagicDmgTaken(CBattleEntity* PDefender, int32 damage, xi::Element element) 
 auto PhysicalDmgTaken(CBattleEntity* PDefender, int32 damage, xi::DamageType damageType, bool IsCovered = false) -> int32;
 auto RangedDmgTaken(CBattleEntity* PDefender, int32 damage, xi::DamageType damageType, bool IsCovered = false) -> int32;
 auto CheckAndApplyDamageCap(int32 damage, CBattleEntity* PDefender) -> int32;
-auto CheckAndApplyDamageLimit(int32 damage, CBattleEntity* PDefender) -> int32; /* LD DAMAGE LIMIT */
+/* LD DAMAGE LIMIT REMOVED */
 
 void HandleIssekiganEnmityBonus(CBattleEntity* PDefender, CBattleEntity* PAttacker);
 auto HandleSevereDamage(CBattleEntity* PDefender, int32 damage, bool isPhysical) -> int32;
