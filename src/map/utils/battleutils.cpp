@@ -4604,31 +4604,7 @@ void ForceDeaggro(CMobEntity* PAttacker, CBattleEntity* PDefender)
     }
 }
 
-/* LD DAMAGE LIMIT */
-auto CheckAndApplyDamageLimit(int32 damage, CBattleEntity* PDefender) -> int32
-{
-    if (damage <= 0)
-    {
-        return damage;
-    }
-
-    int32 limit = PDefender->getMod(xi::Mod::DAMAGE_LIMIT);
-
-    int32 limitPercent = PDefender->getMod(xi::Mod::DAMAGE_LIMITP);
-    if (limitPercent > 0)
-    {
-        int32 percentLimit = PDefender->GetMaxHP() * limitPercent / 100;
-        limit              = limit > 0 ? std::min(limit, percentLimit) : percentLimit;
-    }
-
-    if (limit > 0)
-    {
-        damage = std::min(damage, limit);
-    }
-
-    return damage;
-}
-
+/* LD DAMAGE LIMIT REMOVED */
 // Checks to see if the mob has a damage cap value
 // This is used for instances like Suttung, Antaeus, Crustacean Conundrum bcnm, Colonization reives
 auto CheckAndApplyDamageCap(int32 damage, CBattleEntity* PDefender) -> int32
@@ -4749,7 +4725,6 @@ auto PhysicalDmgTaken(CBattleEntity* PDefender, int32 damage, xi::DamageType dam
         damage = HandleFanDance(PDefender, damage);
     }
 
-    damage = CheckAndApplyDamageLimit(damage, PDefender); /* LD DAMAGE LIMIT */
     damage = CheckAndApplyDamageCap(damage, PDefender);
 
     return damage;
@@ -4793,7 +4768,6 @@ auto RangedDmgTaken(CBattleEntity* PDefender, int32 damage, xi::DamageType damag
         damage = HandleFanDance(PDefender, damage);
     }
 
-    damage = CheckAndApplyDamageLimit(damage, PDefender); /* LD DAMAGE LIMIT */
     damage = CheckAndApplyDamageCap(damage, PDefender);
 
     return damage;
