@@ -1535,6 +1535,64 @@ describe('LD Paragon', function()
             assert(sch:getLocalVar('[PG]stratagems') == 0, 'detach clears the flag')
         end)
 
+        it('raises Geomancy for a geo spell cast under Blaze of Glory', function()
+            local p      = paragon(xi.job.GEO, { [1] = 12, [2] = 1, [3] = 1, [4] = 2 })
+            local before = p:getMod(xi.mod.GEOMANCY_BONUS)
+            p:addStatusEffect(xi.effect.BLAZE_OF_GLORY, { power = 1, duration = 60, origin = p })
+            p:triggerListener('MAGIC_START', p, p, GetSpell(xi.magic.spell.INDI_POISON))
+            assert(p:getMod(xi.mod.GEOMANCY_BONUS) == before, 'an indi spell gets nothing')
+            p:triggerListener('MAGIC_START', p, p, GetSpell(xi.magic.spell.GEO_POISON))
+            assert(p:getMod(xi.mod.GEOMANCY_BONUS) == before + 1, 'a geo spell gets Geomancy +1')
+        end)
+
+        it('runs the WHM perks that look at the spell cast', function()
+            local p = paragon(xi.job.WHM, { [1] = 12, [2] = 1, [3] = 1, [4] = 3, [5] = 1, [6] = 1, [7] = 1, [8] = 2, [9] = 1 })
+
+            local before = p:getMod(xi.mod.POISONRES)
+            p:triggerListener('MAGIC_USE', p, p, GetSpell(xi.magic.spell.POISONA))
+            assert(p:getMod(xi.mod.POISONRES) == before + 50, 'Caress: Poisona gives poison resistance')
+
+            p:addStatusEffect(xi.effect.POISON, { power = 1, duration = 60, origin = p })
+            p:triggerListener('MAGIC_USE', p, p, GetSpell(xi.magic.spell.CURE_III))
+            assert(p:hasStatusEffect(xi.effect.POISON), 'capstone: Cure III removes nothing')
+            p:triggerListener('MAGIC_USE', p, p, GetSpell(xi.magic.spell.CURE_IV))
+            assert(not p:hasStatusEffect(xi.effect.POISON), 'capstone: Cure IV removes an ailment')
+
+            local misery = P.perkSpecs.WHM[2][1].spell[1].test
+            p:addStatusEffect(xi.effect.AFFLATUS_MISERY, { power = 1, duration = 60, origin = p })
+            assert(misery(p, GetSpell(xi.magic.spell.BANISH_II)) and misery(p, GetSpell(xi.magic.spell.HOLY)), 'Misery: Banish and Holy count')
+            assert(not misery(p, GetSpell(xi.magic.spell.STONE)), 'Misery: Stone does not count')
+        end)
+
+        it('stacks the DRK capstone on Absorb spells', function()
+            local choices = base()
+            choices[9] = 1
+            local p      = paragon(xi.job.DRK, choices)
+            local before = p:getMod(xi.mod.ALL_WSDMG_ALL_HITS)
+            p:triggerListener('MAGIC_USE', p, p, GetSpell(xi.magic.spell.ABSORB_STR))
+            p:triggerListener('MAGIC_USE', p, p, GetSpell(xi.magic.spell.ABSORB_DEX))
+            assert(p:getMod(xi.mod.ALL_WSDMG_ALL_HITS) == before + 6, 'two Absorbs: WS damage +6%')
+        end)
+
+        it('sets the short Migawari recast with the T8 upgrade', function()
+            local p = paragon(xi.job.NIN, { [1] = 12, [2] = 1, [3] = 1, [4] = 3, [5] = 1, [6] = 1, [7] = 1, [8] = 13 })
+
+            -- a new character is moved to the start zone after a few seconds, which drops spell recasts: let that pass
+            for _ = 1, 6 do
+                xi.test.world:skipTime(1)
+            end
+
+            P.refreshBonus(p)
+            P.attachPerks(p)
+            p:resetRecasts()
+            p:addRecast(xi.recast.MAGIC, xi.magic.spell.MIGAWARI_ICHI, 1) -- would be over by the check
+            p:triggerListener('MAGIC_USE', p, p, GetSpell(xi.magic.spell.MIGAWARI_ICHI))
+            xi.test.world:skipTime(1)
+            xi.test.world:tickEntity(p)
+            xi.test.world:skipTime(1)
+            assert(p:hasRecast(xi.recast.MAGIC, xi.magic.spell.MIGAWARI_ICHI), 'the 60 s recast should have replaced the old one')
+        end)
+
         it('runs a ticking capstone (WAR below 50% HP)', function()
             local choices = base()
             choices[9] = 1
