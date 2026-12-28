@@ -506,6 +506,36 @@ describe('LD Paragon', function()
             assert(longest <= 70, string.format('a shard line is %d characters', longest))
         end)
 
+        -- shards match mob:getName() (the spawn's script name), not the mobs.yaml template name
+        local shardCases =
+        {
+            { job = xi.job.PUP, short = 'PUP', index = 1, mob = 'Sea_Puk' },
+            { job = xi.job.PUP, short = 'PUP', index = 4, mob = 'Apex_Archaic_Cog' },
+            { job = xi.job.SCH, short = 'SCH', index = 5, mob = 'Wandering_Sapling' },
+        }
+
+        for _, case in ipairs(shardCases) do
+            it(string.format('gives %s Echo %d shards for %s', case.short, case.index, case.mob), function()
+                local echo   = P.echoes[case.short][case.index]
+                local hunter = xi.test.world:spawnPlayer({ zone = echo.zone, job = case.job, level = 99 })
+                hunter:setCharVar('LevelCap', 99)
+                hunter:setCharVar('[Paragon]Active', case.job * 100 + 2)
+                P.setProgress(hunter, case.index - 1)
+                P.resetEchoSteps(hunter)
+                hunter:setCharVar('[Paragon]EStep', 2)
+
+                local mob = hunter:getZone():queryEntitiesByName(case.mob)[1]
+                assert(mob, case.mob .. ' should spawn in the zone')
+
+                -- 40% a kill: 100 kills without 3 shards cannot happen by luck
+                for _ = 1, 100 do
+                    xi.mob.onMobDeathEx(mob, hunter, true, false)
+                end
+
+                assert(hunter:getCharVar('[Paragon]EShards') == 3, case.mob .. ' should give 3 Echo Shards')
+            end)
+        end
+
         it('needs the component with the shards at the shrine', function()
             for _, job in pairs(P.data.jobs) do
                 for i, echo in ipairs(P.echoes[job]) do
