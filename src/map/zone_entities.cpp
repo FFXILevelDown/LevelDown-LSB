@@ -1193,11 +1193,7 @@ void CZoneEntities::SpawnPCs(CCharEntity* PChar)
 {
     TracyZoneScoped;
 
-    // TODO: This is a temporary fix so that Feretory and Mog Garden _seem_ like a solo zones.
-    if (PChar->loc.zone->GetID() == xi::ZoneId::Feretory || PChar->loc.zone->GetID() == xi::ZoneId::MogGarden)
-    {
-        return;
-    }
+    // LD: Mog Garden and Feretory are shared zones
 
     // Provide bonus score to characters targeted by spawned mobs or other conflict players, if in conflict
     HashMap<uint32, float> scoreBonus = HashMap<uint32, float>();
