@@ -313,43 +313,14 @@ void LoadJugStats(CPetEntity* PPet, Pet_t* petStats)
 {
     // follows monster formulas but jugs have no subjob
 
-    float growth = 1.0;
-    uint8 mLvl   = PPet->GetMLevel();
-    uint8 sLvl   = PPet->GetSLevel();
+    uint8 mLvl = PPet->GetMLevel();
+    uint8 sLvl = PPet->GetSLevel();
 
-    // TODO: Research Pet HP/MP scaling
-    // give hp boost every 10 levels after 25
-    // special boosts at 25 and 50
-    if (mLvl > 75)
-    {
-        growth = 1.22f;
-    }
-    else if (mLvl > 65)
-    {
-        growth = 1.20f;
-    }
-    else if (mLvl > 55)
-    {
-        growth = 1.18f;
-    }
-    else if (mLvl > 50)
-    {
-        growth = 1.16f;
-    }
-    else if (mLvl > 45)
-    {
-        growth = 1.12f;
-    }
-    else if (mLvl > 35)
-    {
-        growth = 1.09f;
-    }
-    else if (mLvl > 25)
-    {
-        growth = 1.07f;
-    }
-
-    PPet->health.maxhp = (int16)(17.0 * pow(mLvl, growth) * petStats->HPscale);
+    /* LD JUG PET STATS */
+    // Mob HP for the main and sub job grades, at a share of what a mob of that level has. LSB used
+    // 17 * level^growth for every jug, so a MNK or PLD jug had a WAR jug's HP.
+    constexpr float kJugHPShare = 0.8f;
+    PPet->health.maxhp          = static_cast<int32>(mobutils::MonipulatorBaseHP(PPet->GetMJob(), PPet->GetSJob(), mLvl) * kJugHPShare * petStats->HPscale);
 
     switch (PPet->GetMJob())
     {
@@ -377,8 +348,28 @@ void LoadJugStats(CPetEntity* PPet, Pet_t* petStats)
 
     PPet->setModifier(xi::Mod::DEF, GetJugBase(PPet, petStats->defRank));
     PPet->setModifier(xi::Mod::EVA, GetJugBase(PPet, petStats->evaRank));
-    PPet->setModifier(xi::Mod::ATT, GetJugBase(PPet, petStats->attRank));
-    PPet->setModifier(xi::Mod::ACC, GetJugBase(PPet, petStats->accRank));
+    // LD JUG PET STATS: ATT and ACC follow the A+ to E combat skill curve avatars, wyverns and mobs use. The skill table
+    // ends at 99, so above that they keep GetJugBase's growth per level, which LD Pet Item Level's jug rates were fitted on.
+    const auto jugSkillBase = [&](const uint8 rank) -> uint16
+    {
+        constexpr float kGrowthPerLevel[5] = { 5.0f, 4.9f, 4.8f, 4.7f, 4.5f };
+
+        const auto skillRank = std::clamp<uint8>(rank, 1, 5);
+        const auto atCap     = mobutils::GetBaseSkill(PPet, skillRank);
+        if (mLvl <= 99)
+        {
+            return atCap;
+        }
+
+        return static_cast<uint16>(atCap + (mLvl - 99) * kGrowthPerLevel[skillRank - 1]);
+    };
+
+    const auto attBase = jugSkillBase(petStats->attRank);
+    const auto accBase = jugSkillBase(petStats->accRank);
+    PPet->setModifier(xi::Mod::ATT, attBase);
+    PPet->setModifier(xi::Mod::RATT, attBase);
+    PPet->setModifier(xi::Mod::ACC, accBase);
+    PPet->setModifier(xi::Mod::RACC, accBase);
 
     // NOTE: In 2014, Jug pet base damage was increased by an unknown amount(Needs retail captures).
     // https://wiki.ffo.jp/html/30566.html
@@ -1098,25 +1089,16 @@ void CalculateJugPetStats(CBattleEntity* PMaster, CPetEntity* PPet)
         return;
     }
 
-    // Get the Jug pet cap level
-    uint8 highestLvl = PPetData->maxLevel;
-
-    // A squad mate is not a character, so it has no merits or equipment item level.
+    // LD JUG PET STATS: the master's level or main weapon item level, whichever is higher, instead of each jug's own
+    // level cap (35 to 119). Beast Affinity merits only raised that cap, so they no longer change the level.
+    // A squad mate is not a character, so it has no equipment item level.
     auto* PChar = dynamic_cast<CCharEntity*>(PMaster);
+
+    uint8 highestLvl = PMaster->GetMLevel();
     if (PChar != nullptr)
     {
-        // Increase the pet's level cap by the bonus given by BEAST AFFINITY merits.
-        highestLvl += PChar->PMeritPoints->GetMeritValue(xi::Merit::BeastAffinity, PChar);
+        highestLvl = std::max(highestLvl, PChar->m_Weapons[SLOT_MAIN]->getILvl());
     }
-
-    // And cap it to the master's level or weapon ilvl, whichever is greater
-    auto capLevel = PMaster->GetMLevel();
-    if (PChar != nullptr)
-    {
-        capLevel = std::max(capLevel, PChar->m_Weapons[SLOT_MAIN]->getILvl());
-    }
-
-    highestLvl = std::min<uint8>(highestLvl, capLevel);
 
     // Randomize: 0-2 lvls lower, less Monster Gloves(+1/+2) bonus.
     // A trust always uses the full 0-2 range; clamp so a level-1 pet can never wrap around.
@@ -1125,7 +1107,10 @@ void CalculateJugPetStats(CBattleEntity* PMaster, CPetEntity* PPet)
     highestLvl               = highestLvl > levelDrop ? highestLvl - levelDrop : 1;
 
     PPet->SetMLevel(std::min(PPet->getSpawnLevel(), highestLvl));
-    LoadJugStats(PPet, PPetData); // follow monster calcs (w/o SJ)
+    // LD JUG PET STATS: the sub job in data/pets.yaml (the main job again) stayed at level 0 and added nothing.
+    // SetSLevel applies map.SUBJOB_RATIO, as it does for mobs.
+    PPet->SetSLevel(PPet->GetMLevel());
+    LoadJugStats(PPet, PPetData);
 
     // Sic picks its move from this list.
     PPet->setMobMod(xi::MobMod::SkillList, PPet->m_MobSkillList);

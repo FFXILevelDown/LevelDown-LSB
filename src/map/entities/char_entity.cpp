@@ -1968,14 +1968,16 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
             //  Can't assign merits via ability ID for Sic/Ready due to shenanigans
             if (PAbility->getRecastId() == xi::Recast::Sic) // Sic/Ready recast ID
             {
-                recastReduction = std::chrono::seconds(PMeritPoints->GetMeritValue(xi::Merit::SicRecast, this));
+                /* LD JUG PET READY RECAST */
+                // Merits and SIC_READY_RECAST (job point gift, Paragon) both shorten each Ready charge
+                recastReduction = std::chrono::seconds(PMeritPoints->GetMeritValue(xi::Merit::SicRecast, this) + getMod(xi::Mod::SIC_READY_RECAST));
             }
             else if (PAbility->getRecastId() == xi::Recast::Stratagem)
             {
                 recastReduction += std::chrono::seconds(this->getMod(xi::Mod::STRATAGEM_RECAST));
             }
 
-            baseChargeTime = charge->chargeTime - recastReduction;
+            baseChargeTime = std::max<timer::duration>(0s, charge->chargeTime - recastReduction); // LD JUG PET READY RECAST
 
             action.recast = baseChargeTime * chargesUsed;
         }
@@ -2067,7 +2069,7 @@ void CCharEntity::OnAbility(CAbilityState& state, action_t& action)
                 action.recast -= 10s; // remove 10 seconds
             }
         }
-        else if (PAbility->getID() == xi::JobAbility::Ready || PAbility->getID() == xi::JobAbility::Sic)
+        else if (PAbility->getID() == xi::JobAbility::Sic) // LD JUG PET READY RECAST: Ready takes it per charge above
         {
             action.recast = std::max<timer::duration>(0s, action.recast - std::chrono::seconds(getMod(xi::Mod::SIC_READY_RECAST)));
         }
