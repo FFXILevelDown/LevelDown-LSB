@@ -1,10 +1,10 @@
 describe('LD legacy mob stats', function()
-    -- LSB's pre-patch-65 values with the 1.5 stat multiplier
+    -- LSB's pre-patch-65 values, without the 1.5 MOB_STAT_MULTIPLIER
     local cases =
     {
-        { zone = 'SIH_GATES',        mob = 'Apex_Jagil',       id = 17875218, level = 126, old = { ATT = 576, ACC = 519, DEF = 635, EVA = 607, STR = 219 } },
-        { zone = 'CRAWLERS_NEST_S',  mob = 'Apex_Lugcrawler',  id = 17478063, level = 130, old = { ATT = 580, ACC = 521, DEF = 624, EVA = 618, STR = 226 } },
-        { zone = 'BIBIKI_BAY',       mob = 'Locus_Camelopard', id = 16793806, level = 136, old = { ATT = 591, ACC = 526, DEF = 690, EVA = 651, STR = 249 } },
+        { zone = 'SIH_GATES',        mob = 'Apex_Jagil',       id = 17875218, level = 126, old = { ATT = 540, ACC = 487, DEF = 606, EVA = 573, STR = 146 } },
+        { zone = 'CRAWLERS_NEST_S',  mob = 'Apex_Lugcrawler',  id = 17478063, level = 130, old = { ATT = 542, ACC = 489, DEF = 592, EVA = 587, STR = 151 } },
+        { zone = 'BIBIKI_BAY',       mob = 'Locus_Camelopard', id = 16793806, level = 136, old = { ATT = 550, ACC = 492, DEF = 659, EVA = 619, STR = 166 } },
     }
     local stats = { 'ATT', 'ACC', 'DEF', 'EVA', 'STR', 'INT' }
 
@@ -32,7 +32,7 @@ describe('LD legacy mob stats', function()
             local mob = GetMobByID(case.id)
 
             assert(mob and mob:getName() == case.mob, case.mob .. ' not at ' .. case.id)
-            assert(xi.ld.legacyStats.multiplierFor(case.mob) == 150, case.mob .. ' does not match a legacy pattern')
+            assert(xi.ld.legacyStats.multiplierFor(case.mob) == 100, case.mob .. ' does not match a legacy pattern')
 
             mob:setMobLevel(case.level)
             local legacy = read(mob)
