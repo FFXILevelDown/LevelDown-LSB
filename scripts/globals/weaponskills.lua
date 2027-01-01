@@ -864,12 +864,28 @@ xi.weaponskills.doMagicWeaponskill = function(attacker, target, wsID, wsParams, 
     -- Magic-based WSes never miss, so we don't need to worry about calculating a miss, only if a shadow absorbed it.
     if not shadowAbsorb(target) then
         dmg = dmg + xi.combat.physical.calculateWSC(attacker, wsParams.str_wsc, wsParams.dex_wsc, wsParams.vit_wsc, wsParams.agi_wsc, wsParams.int_wsc, wsParams.mnd_wsc, wsParams.chr_wsc)
-        dmg = dmg + attacker:getMainLvl() + 2 + fint
 
         -- Applying fTP multiplier
         local ftp = xi.weaponskills.fTP(tp, wsParams.ftpMod) + gearFTP
 
-        dmg = dmg * ftp
+        -- LD MAGIC WS RETAIL BASE: retail base from weapon item level (ranged weapon for ranged WS),
+        -- dSTAT and Magic Damage added after fTP. BG Wiki Weapon Skill Damage, no capture.
+        if attacker:isPC() and attacker:getCharVar('LevelCap') ~= 75 then
+            local level       = attacker:getMainLvl()
+            local weapon      = attacker:getEquippedItem(attack.slot)
+            local weaponLevel = weapon and weapon:getILvl() or 0
+
+            if level >= 99 and weaponLevel >= 100 then
+                dmg = dmg + 152 + math.floor((weaponLevel - 99) * 245 / 100)
+            else
+                dmg = dmg + 5 + math.floor((level - 1) * 3 / 2)
+            end
+
+            dmg = math.floor(dmg * ftp) + fint + attacker:getMod(xi.mod.MAGIC_DAMAGE)
+        else
+            dmg = dmg + attacker:getMainLvl() + 2 + fint
+            dmg = dmg * ftp
+        end
 
         -- Apply Consume Mana and Scarlet Delirium
         -- dmg = dmg + xi.combat.damage.consumeManaAddition(attacker)
